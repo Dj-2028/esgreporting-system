@@ -11,7 +11,20 @@ import {
   orgCodeSchema,
   remarkSchema,
 } from '../../src/lib/schemas.js';
+import { getFriendlyErrorMessage } from '../../src/lib/errors.js';
 import { formatNumber, formatBytes } from '../../src/lib/formatters.js';
+
+describe('Login and API error messages', () => {
+  test('maps a missing API response to a reachable-backend message', () => {
+    expect(getFriendlyErrorMessage({ message: 'Network Error' })).toMatch(/Cannot reach the API/i);
+    expect(getFriendlyErrorMessage({ code: 'ECONNABORTED' })).toMatch(/too long to respond/i);
+    expect(
+      getFriendlyErrorMessage({
+        response: { data: { error: { code: 'INVALID_CREDENTIALS', message: 'Email or password is incorrect' } } },
+      }),
+    ).toBe('Email or password is incorrect.');
+  });
+});
 
 describe('Formatters and Zod validation schemas (frontend.md §8, §12)', () => {
   test('formatNumber and formatBytes format values accurately', () => {

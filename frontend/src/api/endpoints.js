@@ -3,9 +3,29 @@ import { apiClient } from './client.js';
 const unwrap = (res) => res.data.data;
 const unwrapList = (res) => res.data;
 
+async function withNetworkRetry(fn, { retries = 4, delayMs = 8000 } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    try {
+      return await fn();
+    } catch (err) {
+      lastErr = err;
+      if (err?.response || attempt === retries) throw err;
+      await new Promise((resolve) => {
+        setTimeout(resolve, delayMs * (attempt + 1));
+      });
+    }
+  }
+  throw lastErr;
+}
+
+export const healthApi = {
+  ping: () => withNetworkRetry(() => apiClient.get('/health')),
+};
+
 export const authApi = {
   registerOrganization: (body) => apiClient.post('/auth/register-organization', body).then(unwrap),
-  login: (body) => apiClient.post('/auth/login', body).then(unwrap),
+  login: (body) => withNetworkRetry(() => apiClient.post('/auth/login', body).then(unwrap)),
   refresh: () => apiClient.post('/auth/refresh').then(unwrap),
   logout: () => apiClient.post('/auth/logout'),
   me: () => apiClient.get('/auth/me').then(unwrap),
@@ -100,5 +120,13 @@ export const cycleApi = {
 
   listAuditLogs: (params) => apiClient.get('/audit-logs', { params }).then(unwrapList),
   calcEmissions: (body) => apiClient.post('/tools/emissions-calc', body).then(unwrap),
+};
+
+export const notificationsApi = {
+  list: (params) => apiClient.get('/notifications', { params }).then(unwrapList),
+  unreadCount: () => apiClient.get('/notifications/unread-count').then(unwrap),
+  markRead: (id) => apiClient.patch(`/notifications/${id}/read`).then(unwrap),
+  markAllRead: () => apiClient.post('/notifications/read-all').then(unwrap),
+  remove: (id) => apiClient.delete(`/notifications/${id}`),
 };
 

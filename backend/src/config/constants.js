@@ -63,6 +63,18 @@ const PAGINATION = Object.freeze({ DEFAULT_LIMIT: 20, MAX_LIMIT: 100 });
 
 const SYSTEM_USER_EMAIL = 'system@esg.local';
 
+const NOTIFICATION_TYPES = Object.freeze([
+  'ASSIGNMENT',
+  'REASSIGNMENT',
+  'SUBMITTED',
+  'APPROVED',
+  'REJECTED',
+  'REOPENED',
+  'PERIOD_CLOSED',
+  'REMINDER',
+  'SYSTEM',
+]);
+
 module.exports = {
   ROLES,
   RECORD_STATUS,
@@ -74,5 +86,6 @@ module.exports = {
   ALLOWED_EVIDENCE_MIME,
   PAGINATION,
   SYSTEM_USER_EMAIL,
+  NOTIFICATION_TYPES,
 };
 

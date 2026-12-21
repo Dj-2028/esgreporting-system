@@ -437,6 +437,17 @@ async function reassign(actor, id, body) {
           period_end_date: period.period_end_date,
           kpis: [kpi],
         });
+        await notification.createNotification({
+          organization_id: actor.organization_id,
+          user_id: u._id,
+          actor_user_id: actor._id,
+          type: 'REASSIGNMENT',
+          title: `Reassigned as ${roleLabel}: ${kpi.kpi_code}`,
+          message: `${actor.display_name} assigned you as ${roleLabel} for ${kpi.kpi_code} ${kpi.kpi_name} (${period.period_name}).`,
+          link: `/records/${rec._id}`,
+          entity_name: 'kpi_record',
+          entity_id: rec._id,
+        });
       }
     }
   }
@@ -547,22 +558,60 @@ async function notifyAfterTransition(action, rec, actor, payload) {
     AppUser.findById(rec.approver_user_id).lean(),
   ]);
   const link = `${env.CLIENT_URL}/records/${rec._id}`;
+  const appLink = `/records/${rec._id}`;
   const label = `${kpi.kpi_code} ${kpi.kpi_name}`;
   const send = (u, subject, body) => u && notification.sendTransitionEmail({ to: u.email, subject, body });
+  const pushInApp = (u, type, title, message) =>
+    u &&
+    notification.createNotification({
+      organization_id: rec.organization_id,
+      user_id: u._id,
+      actor_user_id: actor._id,
+      type,
+      title,
+      message,
+      link: appLink,
+      entity_name: 'kpi_record',
+      entity_id: rec._id,
+    });
 
   if (action === 'submit') {
     await send(approver, `[ESG] Ready for approval: ${label}`,
       `Hello ${approver?.display_name},\n\n${owner?.display_name} submitted ${label} for your approval.\n\nReview: ${link}`);
+    await pushInApp(
+      approver,
+      'SUBMITTED',
+      `Ready for approval: ${kpi.kpi_code}`,
+      `${owner?.display_name || 'Data Owner'} submitted ${label} for your review.`,
+    );
   } else if (action === 'approve') {
     await send(owner, `[ESG] Approved: ${label}`,
       `Hello ${owner?.display_name},\n\n${actor.display_name} approved ${label}.\n\nView: ${link}`);
+    await pushInApp(
+      owner,
+      'APPROVED',
+      `Approved: ${kpi.kpi_code}`,
+      `${actor.display_name} approved ${label}.`,
+    );
   } else if (action === 'reject') {
     await send(owner, `[ESG] Rejected: ${label}`,
       `Hello ${owner?.display_name},\n\n${actor.display_name} rejected ${label} with this remark:\n\n"${payload.comments}"\n\nFix and resubmit: ${link}`);
+    await pushInApp(
+      owner,
+      'REJECTED',
+      `Rejected: ${kpi.kpi_code}`,
+      `${actor.display_name} rejected ${label}: "${payload.comments}"`,
+    );
   } else if (action === 'reopen') {
     for (const u of [owner, approver]) {
       await send(u, `[ESG] Reopened: ${label}`,
         `Hello ${u?.display_name},\n\n${actor.display_name} reopened ${label}.\nReason: ${payload.reason}\n\nView: ${link}`);
+      await pushInApp(
+        u,
+        'REOPENED',
+        `Reopened: ${kpi.kpi_code}`,
+        `${actor.display_name} reopened ${label}. Reason: ${payload.reason}`,
+      );
     }
   }
 }

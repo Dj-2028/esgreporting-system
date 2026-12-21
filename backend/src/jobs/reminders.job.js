@@ -55,15 +55,24 @@ async function runReminders(now = new Date()) {
       const [uid, verb] = key.split('|');
       const u = userById.get(uid);
       if (!u) continue;
+      const validKpis = list.filter(Boolean);
+      const dueDateStr = new Date(period.period_end_date).toISOString().slice(0, 10);
       await notification.sendTransitionEmail({
         to: u.email,
         subject: `[ESG] Reminder: ${days} day${days === 1 ? '' : 's'} left for ${period.period_name}`,
-        body: `Hello ${u.display_name},\n\nPeriod "${period.period_name}" ends on ${new Date(period.period_end_date)
-          .toISOString()
-          .slice(0, 10)}. Please ${verb} these KPIs:\n${list
-          .filter(Boolean)
+        body: `Hello ${u.display_name},\n\nPeriod "${period.period_name}" ends on ${dueDateStr}. Please ${verb} these KPIs:\n${validKpis
           .map((k) => `- ${k.kpi_code}: ${k.kpi_name}`)
           .join('\n')}\n\nOpen: ${env.CLIENT_URL}`,
+      });
+      await notification.createNotification({
+        organization_id: period.organization_id,
+        user_id: u._id,
+        type: 'REMINDER',
+        title: `Reminder: ${days} day${days === 1 ? '' : 's'} left · ${period.period_name}`,
+        message: `Please ${verb} ${validKpis.length} KPI${validKpis.length === 1 ? '' : 's'} (${validKpis.map((k) => k.kpi_code).join(', ')}) due ${dueDateStr}.`,
+        link: verb === 'review' ? `/approvals?period=${period._id}` : `/my-tasks?period=${period._id}`,
+        entity_name: 'reporting_period',
+        entity_id: period._id,
       });
       sent += 1;
     }

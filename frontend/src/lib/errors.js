@@ -36,6 +36,13 @@ export function getFriendlyErrorMessage(err) {
     }
     return base;
   }
+  const unreachable = !err?.response;
+  if (unreachable) {
+    if (err?.code === 'ECONNABORTED') {
+      return 'The server took too long to respond. Wait a moment and try again.';
+    }
+    return 'Cannot reach the API. The backend may be starting up — wait 30 seconds and try again.';
+  }
   return err?.message || 'Network error. Please check your connection.';
 }
 

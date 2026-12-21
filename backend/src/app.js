@@ -42,7 +42,12 @@ function createApp() {
     .map((u) => u.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
-  app.use(helmet());
+  // CORP must be cross-origin so the Vercel SPA can call the Render API directly.
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -57,6 +62,8 @@ function createApp() {
         return callback(null, false);
       },
       credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
       exposedHeaders: ['X-Request-Id', 'Content-Disposition'],
     }),
   );

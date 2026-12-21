@@ -17,6 +17,7 @@ module.exports = {
   Evidence: require('./evidence.model'),
   Approval: require('./approval.model'),
   AuditLog: require('./auditLog.model'),
+  Notification: require('./notification.model'),
   RefreshToken: require('./refreshToken.model'),
   PasswordResetToken: require('./passwordResetToken.model'),
 };

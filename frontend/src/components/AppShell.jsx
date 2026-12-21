@@ -6,6 +6,7 @@ import {
   CheckSquare,
   ClipboardCheck,
   CalendarRange,
+  Bell,
   Building2,
   Users,
   BookOpen,
@@ -24,6 +25,7 @@ import { ROLES } from '../lib/constants.js';
 import { authApi, cycleApi } from '../api/endpoints.js';
 import { useAuthStore } from '../store/authStore.js';
 import { useUiStore } from '../store/uiStore.js';
+import { NotificationBell } from '../features/notifications/Notifications.jsx';
 
 /** Sidebar navigation table derived from role permissions (frontend.md §5.1) */
 export const NAV_ITEMS = [
@@ -49,6 +51,12 @@ export const NAV_ITEMS = [
     label: 'Periods',
     to: '/periods',
     icon: CalendarRange,
+    roles: [ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER],
+  },
+  {
+    label: 'Notifications',
+    to: '/notifications',
+    icon: Bell,
     roles: [ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER],
   },
   {
@@ -210,6 +218,8 @@ export function AppShell() {
               </select>
             </div>
           ) : null}
+
+          <NotificationBell />
 
           <NavLink
             to="/profile"

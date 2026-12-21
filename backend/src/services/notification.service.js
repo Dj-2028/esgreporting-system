@@ -3,6 +3,9 @@
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
 const logger = require('../utils/logger');
+const ApiError = require('../utils/ApiError');
+const { parsePagination, buildMeta } = require('../utils/pagination');
+const { Notification } = require('../models');
 
 let transporter = null;
 const sentOutbox = []; // Captured in test mode for assertions
@@ -88,6 +91,147 @@ async function sendTransitionEmail({ to, subject, body }) {
   return enqueueEmail({ to, subject, text: body });
 }
 
+// ---------------------------------------------------------------------------
+// In-app notifications (persistent, per-user & org-scoped)
+// ---------------------------------------------------------------------------
+
+function mapNotification(doc) {
+  return {
+    id: String(doc._id),
+    _id: doc._id,
+    type: doc.type,
+    title: doc.title,
+    message: doc.message,
+    link: doc.link || null,
+    entity_name: doc.entity_name || null,
+    entity_id: doc.entity_id ? String(doc.entity_id) : null,
+    is_read: Boolean(doc.is_read),
+    read_at: doc.read_at || null,
+    created_at: doc.created_at,
+    actor:
+      doc.actor_user_id && typeof doc.actor_user_id === 'object' && doc.actor_user_id.display_name
+        ? { id: String(doc.actor_user_id._id), display_name: doc.actor_user_id.display_name }
+        : null,
+  };
+}
+
+/**
+ * Persists a single in-app notification. Failures are logged and never block
+ * the caller, matching the post-commit reliability guarantee of email delivery.
+ */
+async function createNotification(payload) {
+  if (!payload || !payload.organization_id || !payload.user_id) return null;
+  try {
+    const doc = await Notification.create({
+      organization_id: payload.organization_id,
+      user_id: payload.user_id,
+      actor_user_id: payload.actor_user_id || null,
+      type: payload.type,
+      title: String(payload.title || '').slice(0, 200),
+      message: String(payload.message || '').slice(0, 1000),
+      link: payload.link ? String(payload.link).slice(0, 500) : null,
+      entity_name: payload.entity_name || null,
+      entity_id: payload.entity_id || null,
+    });
+    return mapNotification(doc.toJSON());
+  } catch (err) {
+    logger.warn({ err, type: payload.type, user_id: payload.user_id }, 'In-app notification creation failed');
+    return null;
+  }
+}
+
+async function createNotifications(items) {
+  const valid = (items || []).filter((p) => p && p.organization_id && p.user_id);
+  if (!valid.length) return [];
+  try {
+    const docs = await Notification.insertMany(
+      valid.map((p) => ({
+        organization_id: p.organization_id,
+        user_id: p.user_id,
+        actor_user_id: p.actor_user_id || null,
+        type: p.type,
+        title: String(p.title || '').slice(0, 200),
+        message: String(p.message || '').slice(0, 1000),
+        link: p.link ? String(p.link).slice(0, 500) : null,
+        entity_name: p.entity_name || null,
+        entity_id: p.entity_id || null,
+      })),
+      { ordered: false },
+    );
+    return docs.map((d) => mapNotification(d.toJSON()));
+  } catch (err) {
+    logger.warn({ err, count: valid.length }, 'Batch in-app notification creation failed');
+    return [];
+  }
+}
+
+async function listNotifications(actor, query = {}) {
+  const { page, limit, skip } = parsePagination(query, {
+    defaultSort: '-created_at',
+    allowedSort: ['created_at', 'is_read'],
+  });
+  const baseScope = { organization_id: actor.organization_id, user_id: actor.id };
+  const filter = { ...baseScope };
+  if (query.is_read === true || query.is_read === 'true') filter.is_read = true;
+  if (query.is_read === false || query.is_read === 'false') filter.is_read = false;
+  if (query.type) filter.type = query.type;
+
+  const [rows, total, unreadCount] = await Promise.all([
+    Notification.find(filter)
+      .sort({ created_at: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .populate('actor_user_id', 'display_name')
+      .lean(),
+    Notification.countDocuments(filter),
+    Notification.countDocuments({ ...baseScope, is_read: false }),
+  ]);
+
+  return {
+    data: rows.map(mapNotification),
+    meta: { ...buildMeta({ page, limit }, total), unread_count: unreadCount },
+  };
+}
+
+async function getUnreadCount(actor) {
+  const unread_count = await Notification.countDocuments({
+    organization_id: actor.organization_id,
+    user_id: actor.id,
+    is_read: false,
+  });
+  return { unread_count };
+}
+
+async function markAsRead(actor, id) {
+  const doc = await Notification.findOneAndUpdate(
+    { _id: id, organization_id: actor.organization_id, user_id: actor.id },
+    { $set: { is_read: true, read_at: new Date() } },
+    { new: true },
+  )
+    .populate('actor_user_id', 'display_name')
+    .lean();
+  if (!doc) throw ApiError.notFound('Notification not found');
+  return mapNotification(doc);
+}
+
+async function markAllAsRead(actor) {
+  const res = await Notification.updateMany(
+    { organization_id: actor.organization_id, user_id: actor.id, is_read: false },
+    { $set: { is_read: true, read_at: new Date() } },
+  );
+  return { modified_count: res.modifiedCount || 0 };
+}
+
+async function deleteNotification(actor, id) {
+  const doc = await Notification.findOneAndDelete({
+    _id: id,
+    organization_id: actor.organization_id,
+    user_id: actor.id,
+  }).lean();
+  if (!doc) throw ApiError.notFound('Notification not found');
+  return true;
+}
+
 module.exports = {
   enqueueEmail,
   getTestOutbox,
@@ -96,5 +240,11 @@ module.exports = {
   sendPasswordResetEmail,
   sendAssignmentEmail,
   sendTransitionEmail,
+  createNotification,
+  createNotifications,
+  listNotifications,
+  getUnreadCount,
+  markAsRead,
+  markAllAsRead,
+  deleteNotification,
 };
-

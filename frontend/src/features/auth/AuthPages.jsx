@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
 import { Eye, EyeOff } from 'lucide-react';
-import { authApi } from '../../api/endpoints.js';
+import { authApi, healthApi } from '../../api/endpoints.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { emailSchema, passwordPolicySchema, orgCodeSchema } from '../../lib/schemas.js';
 import { getFriendlyErrorMessage, applyServerFieldErrors } from '../../lib/errors.js';
@@ -22,6 +22,10 @@ export function LoginPage() {
   const setSession = useAuthStore((s) => s.setSession);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    healthApi.ping().catch(() => {});
+  }, []);
 
   const {
     register,

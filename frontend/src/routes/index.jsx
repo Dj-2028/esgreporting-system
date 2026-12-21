@@ -42,6 +42,7 @@ import {
   AuditLogPage,
   EmissionsCalculatorPage,
 } from '../features/reports/ReportPages.jsx';
+import { NotificationsPage } from '../features/notifications/Notifications.jsx';
 
 /** Session Bootstrapper: on initial load tries POST /auth/refresh -> GET /auth/me */
 export function SessionBootstrap({ children }) {
@@ -236,6 +237,7 @@ export const routes = [
             ),
           },
           { path: 'tools/emissions', element: <EmissionsCalculatorPage /> },
+          { path: 'notifications', element: <NotificationsPage /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

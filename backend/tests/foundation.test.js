@@ -25,6 +25,15 @@ describe('foundation', () => {
     const res = await request(app).get('/api/v1/health');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+  });
+
+  test('CORS allows the configured client origin with credentials', async () => {
+    const res = await request(app)
+      .get('/api/v1/health')
+      .set('Origin', 'http://localhost:5173');
+    expect(res.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
   });
 
   test('unknown route returns standard error envelope', async () => {

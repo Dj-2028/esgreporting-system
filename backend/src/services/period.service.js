@@ -308,13 +308,13 @@ async function generateRecords(actor, periodId, { assignments, copy_from_period_
     return { period: period.toJSON(), created, kpiById };
   });
 
-  // After commit: one assignment email per user and role (workflow.md §5 D7)
-  await sendAssignmentEmails(result.period, result.created, result.kpiById);
+  // After commit: one assignment email & in-app notification per user and role (workflow.md §5 D7)
+  await sendAssignmentEmails(result.period, result.created, result.kpiById, actor);
 
   return { created_count: result.created.length, records: result.created.map((r) => r.toJSON()) };
 }
 
-async function sendAssignmentEmails(period, records, kpiById) {
+async function sendAssignmentEmails(period, records, kpiById, actor) {
   const groups = new Map(); // key userId|role → kpis
   for (const r of records) {
     const kpi = kpiById.get(String(r.kpi_id));
@@ -341,6 +341,25 @@ async function sendAssignmentEmails(period, records, kpiById) {
       period_name: period.period_name,
       period_end_date: period.period_end_date,
       kpis,
+    });
+    const kpiSummary = kpis
+      .filter(Boolean)
+      .slice(0, 5)
+      .map((k) => k.kpi_code)
+      .join(', ');
+    const more = kpis.length > 5 ? ` and ${kpis.length - 5} more` : '';
+    const appLink =
+      roleLabel === 'Data Owner' ? `/my-tasks?period=${period._id}` : `/approvals?period=${period._id}`;
+    await notification.createNotification({
+      organization_id: period.organization_id,
+      user_id: u._id,
+      actor_user_id: actor ? actor._id : null,
+      type: 'ASSIGNMENT',
+      title: `Assigned as ${roleLabel} · ${period.period_name}`,
+      message: `You have ${kpis.length} KPI${kpis.length === 1 ? '' : 's'} assigned (${kpiSummary}${more}) for ${period.period_name}.`,
+      link: appLink,
+      entity_name: 'reporting_period',
+      entity_id: period._id,
     });
   }
 }
@@ -413,6 +432,17 @@ async function closePeriod(actor, id, { force = false, reason } = {}) {
       to: u.email,
       subject: `[ESG] Period "${closed.period_name}" closed`,
       body: `Hello ${u.display_name},\n\nReporting period "${closed.period_name}" has been closed.\n${approved} of ${recs.length} KPI records were approved.\n\nAll records in this period are now read-only.`,
+    });
+    await notification.createNotification({
+      organization_id: closed.organization_id,
+      user_id: u._id,
+      actor_user_id: actor._id,
+      type: 'PERIOD_CLOSED',
+      title: `Period closed: ${closed.period_name}`,
+      message: `${closed.period_name} has been closed (${approved} of ${recs.length} KPI records approved). All records are now read-only.`,
+      link: `/periods/${closed._id}`,
+      entity_name: 'reporting_period',
+      entity_id: closed._id,
     });
   }
   return closed;

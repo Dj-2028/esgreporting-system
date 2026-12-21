@@ -62,6 +62,44 @@ module.exports = {
         },
       },
     },
+    '/notifications': {
+      get: {
+        summary: 'List current user notifications',
+        parameters: [
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } },
+          { name: 'is_read', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
+          { name: 'type', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Paginated notifications with meta.unread_count' } },
+      },
+    },
+    '/notifications/unread-count': {
+      get: {
+        summary: 'Get unread notification count for current user',
+        responses: { 200: { description: 'Unread notification count' } },
+      },
+    },
+    '/notifications/read-all': {
+      post: {
+        summary: 'Mark all unread notifications as read',
+        responses: { 200: { description: 'Count of notifications marked read' } },
+      },
+    },
+    '/notifications/{id}/read': {
+      patch: {
+        summary: 'Mark a notification as read',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Updated notification' }, 404: { description: 'Not found' } },
+      },
+    },
+    '/notifications/{id}': {
+      delete: {
+        summary: 'Delete a notification',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: { 204: { description: 'Deleted' }, 404: { description: 'Not found' } },
+      },
+    },
   },
 };
 

@@ -22,6 +22,7 @@ const loginLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: () => env.NODE_ENV === 'test',
   skipSuccessfulRequests: true,
   keyGenerator: (req) =>
     `${rateLimit.ipKeyGenerator ? rateLimit.ipKeyGenerator(req.ip) : req.ip}|${String(
