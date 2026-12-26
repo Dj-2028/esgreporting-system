@@ -100,6 +100,40 @@ module.exports = {
         responses: { 204: { description: 'Deleted' }, 404: { description: 'Not found' } },
       },
     },
+    '/evidence-management/analytics': {
+      get: { summary: 'Get Evidence Management KPI analytics and coverage by pillar', responses: { 200: { description: 'Analytics summary' } } },
+    },
+    '/evidence-management/batches': {
+      get: { summary: 'List bulk upload batches', responses: { 200: { description: 'Paginated batches' } } },
+      post: { summary: 'Create a bulk upload batch', responses: { 201: { description: 'Created batch' } } },
+    },
+    '/evidence-management/batches/{id}': {
+      get: { summary: 'Get batch progress & job summary', responses: { 200: { description: 'Batch details' } } },
+    },
+    '/evidence-management/batches/{id}/files': {
+      post: { summary: 'Upload multiple evidence files into a batch', responses: { 201: { description: 'Upload results & batch state' } } },
+    },
+    '/evidence-management/batches/{id}/template': {
+      post: { summary: 'Upload CSV/XLSX mapping template for a batch', responses: { 200: { description: 'Row-level validation results' } } },
+    },
+    '/evidence-management/templates/mapping': {
+      get: { summary: 'Download CSV/XLSX mapping template', responses: { 200: { description: 'Template file' } } },
+    },
+    '/evidence-management/mappings': {
+      get: { summary: 'List documents & KPI mapping suggestions', responses: { 200: { description: 'Paginated mapping review rows' } } },
+    },
+    '/evidence-management/mappings/{id}/confirm': {
+      post: { summary: 'Confirm a mapping and attach evidence to KPI record', responses: { 200: { description: 'Confirmed mapping & evidence ID' } } },
+    },
+    '/evidence-management/mappings/bulk-confirm': {
+      post: { summary: 'Bulk confirm multiple mappings', responses: { 200: { description: 'Confirmed & failed arrays' } } },
+    },
+    '/evidence-management/mappings/{id}/reject': {
+      post: { summary: 'Reject a suggested mapping', responses: { 200: { description: 'Rejected mapping' } } },
+    },
+    '/evidence-management/repository': {
+      get: { summary: 'Centralised Evidence Repository', responses: { 200: { description: 'Paginated repository documents' } } },
+    },
   },
 };
 

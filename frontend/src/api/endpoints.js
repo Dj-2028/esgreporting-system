@@ -130,3 +130,59 @@ export const notificationsApi = {
   remove: (id) => apiClient.delete(`/notifications/${id}`),
 };
 
+export const evidenceMgmtApi = {
+  getAnalytics: (params) => apiClient.get('/evidence-management/analytics', { params }).then(unwrap),
+  listBatches: (params) => apiClient.get('/evidence-management/batches', { params }).then(unwrapList),
+  createBatch: (body) => apiClient.post('/evidence-management/batches', body).then(unwrap),
+  getBatch: (id) => apiClient.get(`/evidence-management/batches/${id}`).then(unwrap),
+  uploadBatchFiles: (batchId, files, onUploadProgress) => {
+    const form = new FormData();
+    files.forEach((file) => form.append('files', file));
+    return apiClient
+      .post(`/evidence-management/batches/${batchId}/files`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        onUploadProgress,
+      })
+      .then(unwrap);
+  },
+  retryBatchFailures: (batchId) =>
+    apiClient.post(`/evidence-management/batches/${batchId}/retry-failed`).then(unwrap),
+
+  downloadTemplateBlob: (params) =>
+    apiClient.get('/evidence-management/templates/mapping', { params, responseType: 'blob' }),
+  uploadTemplate: (batchId, file) => {
+    const form = new FormData();
+    form.append('template', file);
+    return apiClient
+      .post(`/evidence-management/batches/${batchId}/template`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then(unwrap);
+  },
+
+  listMappings: (params) => apiClient.get('/evidence-management/mappings', { params }).then(unwrapList),
+  listRepository: (params) =>
+    apiClient.get('/evidence-management/repository', { params }).then(unwrapList),
+  getDocument: (id) => apiClient.get(`/evidence-management/documents/${id}`).then(unwrap),
+  downloadDocumentBlob: (id, inline = false) =>
+    apiClient.get(`/evidence-management/documents/${id}/download`, {
+      params: inline ? { inline: 1 } : {},
+      responseType: 'blob',
+    }),
+  retryDocument: (id) => apiClient.post(`/evidence-management/documents/${id}/retry`).then(unwrap),
+  removeDocument: (id) => apiClient.delete(`/evidence-management/documents/${id}`),
+  bulkRemoveDocuments: (document_ids) =>
+    apiClient.post('/evidence-management/documents/bulk-remove', { document_ids }).then(unwrap),
+
+  updateMapping: (id, body) =>
+    apiClient.patch(`/evidence-management/mappings/${id}`, body).then(unwrap),
+  manualAssign: (body) =>
+    apiClient.post('/evidence-management/mappings/manual-assign', body).then(unwrap),
+  confirmMapping: (id, body = {}) =>
+    apiClient.post(`/evidence-management/mappings/${id}/confirm`, body).then(unwrap),
+  bulkConfirm: (mapping_ids) =>
+    apiClient.post('/evidence-management/mappings/bulk-confirm', { mapping_ids }).then(unwrap),
+  rejectMapping: (id, reason = '') =>
+    apiClient.post(`/evidence-management/mappings/${id}/reject`, { reason }).then(unwrap),
+};
+

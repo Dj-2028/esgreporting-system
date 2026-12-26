@@ -21,6 +21,7 @@ const {
   Approval,
   AuditLog,
   KpiStandardDisclosure,
+  EvidenceMapping,
 } = require('../models');
 
 const oid = (v) => new mongoose.Types.ObjectId(String(v));
@@ -204,7 +205,7 @@ function userSummary(u) {
 
 async function getRecord(actor, id) {
   const rec = await loadVisibleRecord(actor, id);
-  const [kpi, period, owner, approver, evidence, approvals, mappings] = await Promise.all([
+  const [kpi, period, owner, approver, evidence, approvals, mappings, suggestedBulk] = await Promise.all([
     Kpi.findById(rec.kpi_id).lean(),
     ReportingPeriod.findById(rec.reporting_period_id).lean(),
     AppUser.findById(rec.data_owner_user_id).lean(),
@@ -219,6 +220,15 @@ async function getRecord(actor, id) {
       .lean(),
     KpiStandardDisclosure.find({ kpi_id: rec.kpi_id })
       .populate({ path: 'standard_disclosure_id', populate: { path: 'esg_standard_id', select: 'standard_code' } })
+      .lean(),
+    EvidenceMapping.find({
+      kpi_record_id: rec._id,
+      mapping_status: 'Confirmed',
+      is_active: true,
+      extracted_value: { $ne: null },
+    })
+      .sort({ confirmed_at: -1 })
+      .populate('document_id', 'file_name document_type')
       .lean(),
   ]);
   const [pillar, ownerDept] = await Promise.all([
@@ -275,7 +285,17 @@ async function getRecord(actor, id) {
       file_size_bytes: e.file_size_bytes,
       file_hash: e.file_hash,
       uploaded_at: e.uploaded_at,
+      source: e.source || 'individual',
       uploaded_by: e.uploaded_by_user_id ? { id: String(e.uploaded_by_user_id._id), display_name: e.uploaded_by_user_id.display_name } : null,
+    })),
+    suggested_values: suggestedBulk.map((m) => ({
+      mapping_id: String(m._id),
+      file_name: m.document_id?.file_name || 'Evidence file',
+      document_type: m.document_id?.document_type || 'Other Supporting Evidence',
+      extracted_value: m.extracted_value,
+      extracted_unit: m.extracted_unit,
+      confidence_score: m.confidence_score,
+      confirmed_at: m.confirmed_at,
     })),
     approvals: approvals.map(mapApproval),
     permissions: {

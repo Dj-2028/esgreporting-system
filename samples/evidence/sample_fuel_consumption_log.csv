@@ -1,0 +1,9 @@
+Field,Value
+Organisation,Hosho Demo Corporation
+Department,Operations & Facilities
+Invoice No,FUEL-2026-017
+Billing Period,2026-01-01 to 2026-03-31
+Description,Diesel fuel consumption for backup DG set and boiler combustion
+Measurement,1850 L
+Fuel Type,Diesel
+Notes,Stationary combustion log for Scope 1 tracking

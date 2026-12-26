@@ -1,0 +1,10 @@
+Field,Value
+Organisation,Hosho Demo Corporation
+Department,Operations & Facilities
+Reference No,GHG-S2-2026-Q1
+Reporting Period,2026-01-01 to 2026-03-31
+Description,Scope 2 grid electricity emissions summary (ENV-02)
+Grid Electricity Input,12400 kWh
+Emission Factor,0.716 kgCO2e/kWh
+Measurement,8.88 tCO2e
+Notes,Calculated from metered Q1 electricity utility bills

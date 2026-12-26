@@ -43,6 +43,10 @@ import {
   EmissionsCalculatorPage,
 } from '../features/reports/ReportPages.jsx';
 import { NotificationsPage } from '../features/notifications/Notifications.jsx';
+import { BulkUploadPage } from '../features/evidence/BulkUploadPage.jsx';
+import { MappingReviewPage } from '../features/evidence/MappingReviewPage.jsx';
+import { EvidenceRepositoryPage } from '../features/evidence/EvidenceRepositoryPage.jsx';
+import { UploadHistoryPage } from '../features/evidence/UploadHistoryPage.jsx';
 
 /** Session Bootstrapper: on initial load tries POST /auth/refresh -> GET /auth/me */
 export function SessionBootstrap({ children }) {
@@ -238,6 +242,38 @@ export const routes = [
           },
           { path: 'tools/emissions', element: <EmissionsCalculatorPage /> },
           { path: 'notifications', element: <NotificationsPage /> },
+          {
+            path: 'evidence/bulk-upload',
+            element: (
+              <RoleRoute roles={[ROLES.ADMIN, ROLES.DATA_OWNER]}>
+                <BulkUploadPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'evidence/mapping-review',
+            element: (
+              <RoleRoute roles={[ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER]}>
+                <MappingReviewPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'evidence/repository',
+            element: (
+              <RoleRoute roles={[ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER]}>
+                <EvidenceRepositoryPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'evidence/history',
+            element: (
+              <RoleRoute roles={[ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER]}>
+                <UploadHistoryPage />
+              </RoleRoute>
+            ),
+          },
           { path: 'profile', element: <ProfilePage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

@@ -48,6 +48,16 @@ const AUDIT_ACTIONS = Object.freeze([
   'CLOSE_PERIOD',
   'EXPORT',
   'REASSIGN',
+  'BULK_UPLOAD_INITIATED',
+  'CLASSIFY_DOCUMENT',
+  'EXTRACT_DOCUMENT',
+  'SUGGEST_MAPPING',
+  'MODIFY_MAPPING',
+  'CONFIRM_MAPPING',
+  'REJECT_MAPPING',
+  'ATTACH_EVIDENCE',
+  'DUPLICATE_DETECTED',
+  'PROCESSING_FAILED',
 ]);
 
 const ALLOWED_EVIDENCE_MIME = Object.freeze([
@@ -58,6 +68,52 @@ const ALLOWED_EVIDENCE_MIME = Object.freeze([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
+
+const EVIDENCE_DOCUMENT_TYPES = Object.freeze([
+  'Electricity Bill',
+  'Water Bill',
+  'Fuel Consumption Record',
+  'Waste Management Report',
+  'Employee Training Record',
+  'Health and Safety Report',
+  'Compliance Certificate',
+  'Financial and Procurement Document',
+  'Other Supporting Evidence',
+]);
+
+const MAPPING_STATUS = Object.freeze({
+  PROCESSING: 'Processing',
+  SUGGESTED: 'Suggested',
+  REVIEW_REQUIRED: 'Review Required',
+  CONFIRMED: 'Confirmed',
+  UNMAPPED: 'Unmapped',
+  DUPLICATE: 'Duplicate',
+  FAILED: 'Failed',
+  REJECTED: 'Rejected',
+});
+
+const MAPPING_METHODS = Object.freeze([
+  'exact_code',
+  'template',
+  'rule_based',
+  'ai_assisted',
+  'manual',
+]);
+
+const BATCH_STATUS = Object.freeze({
+  PENDING: 'Pending',
+  PROCESSING: 'Processing',
+  COMPLETED: 'Completed',
+  COMPLETED_WITH_ERRORS: 'Completed with Errors',
+  FAILED: 'Failed',
+});
+
+const JOB_STATUS = Object.freeze({
+  QUEUED: 'Queued',
+  PROCESSING: 'Processing',
+  COMPLETED: 'Completed',
+  FAILED: 'Failed',
+});
 
 const PAGINATION = Object.freeze({ DEFAULT_LIMIT: 20, MAX_LIMIT: 100 });
 
@@ -84,6 +140,11 @@ module.exports = {
   PILLAR_CODES,
   AUDIT_ACTIONS,
   ALLOWED_EVIDENCE_MIME,
+  EVIDENCE_DOCUMENT_TYPES,
+  MAPPING_STATUS,
+  MAPPING_METHODS,
+  BATCH_STATUS,
+  JOB_STATUS,
   PAGINATION,
   SYSTEM_USER_EMAIL,
   NOTIFICATION_TYPES,

@@ -1,0 +1,9 @@
+Evidence File Name,KPI Code,Reporting Period,Department,Actual Value,Unit,Remarks
+sample_electricity_bill.csv,ENV-01,FY2026 Q1,Operations & Facilities,12400,kWh,Verified Q1 grid electricity meter bill
+sample_scope2_emissions_calc.csv,ENV-02,FY2026 Q1,Operations & Facilities,8.88,tCO2e,Scope 2 emissions from Q1 electricity
+sample_water_bill.csv,ENV-03,FY2026 Q1,Operations & Facilities,3450,m³,Municipal water withdrawal statement
+sample_waste_management_report.csv,ENV-04,FY2026 Q1,Operations & Facilities,72,%,Quarterly recycled waste percentage
+sample_health_safety_report.csv,SOC-01,FY2026 Q1,Operations & Facilities,0.8,rate,Lost-time injury frequency rate
+sample_diversity_hr_summary.csv,SOC-02,FY2026 Q1,Human Resources,38,%,Women in management percentage
+sample_board_governance_cert.csv,GOV-01,FY2026 Q1,Sustainability & Compliance,62.5,%,Independent board members percentage
+sample_employee_training_record.csv,GOV-02,FY2026 Q1,Human Resources,96,%,Anti-corruption training completion rate

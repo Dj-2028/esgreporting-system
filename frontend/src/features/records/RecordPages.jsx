@@ -630,6 +630,41 @@ export function RecordPage() {
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Left: Info & Value Form */}
         <div className="space-y-6">
+          {(record.suggested_values || []).length > 0 ? (
+            <div className="bg-sky-50 border border-sky-200 rounded-card p-4 space-y-2 text-sm">
+              <h2 className="font-semibold text-sky-900 text-xs uppercase tracking-wider">
+                Suggested Values from Confirmed Bulk Evidence
+              </h2>
+              <div className="space-y-2">
+                {record.suggested_values.map((sv) => (
+                  <div
+                    key={sv.mapping_id}
+                    className="flex flex-wrap items-center justify-between gap-2 bg-white border border-sky-100 rounded-input px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-semibold text-ink-900 truncate">{sv.file_name}</div>
+                      <div className="text-ink-500">
+                        {sv.document_type} · Extracted:{' '}
+                        <strong className="text-ink-900">
+                          {formatNumber(sv.extracted_value)} {sv.extracted_unit || ''}
+                        </strong>
+                      </div>
+                    </div>
+                    {canEdit ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => setActualInput(String(sv.extracted_value))}
+                      >
+                        Use value
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <div className="bg-surface border border-line rounded-card shadow-card p-5 space-y-2 text-sm">
             <h2 className="font-semibold text-ink-900">KPI Guidance & Previous Period</h2>
             <p className="text-xs text-ink-500">

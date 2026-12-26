@@ -50,6 +50,21 @@ const evidenceSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    evidence_document_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'EvidenceDocument',
+      default: null,
+    },
+    evidence_mapping_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'EvidenceMapping',
+      default: null,
+    },
+    source: {
+      type: String,
+      enum: ['individual', 'bulk'],
+      default: 'individual',
+    },
   },
   {
     collection: 'evidence',

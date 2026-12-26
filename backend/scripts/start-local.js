@@ -26,7 +26,7 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
   const { createApp } = require('../src/app');
   const { seedReferenceData } = require('../src/seed/seedData');
   const { startReminderJob } = require('../src/jobs/reminders.job');
-  const { ReportingPeriod, Kpi, KpiRecord } = require('../src/models');
+  const { ReportingPeriod, Kpi, KpiRecord, Notification } = require('../src/models');
   const { ROLES, RECORD_STATUS, PERIOD_STATUS } = require('../src/config/constants');
 
   await connectDB(uri);
@@ -68,6 +68,46 @@ const { MongoMemoryReplSet } = require('mongodb-memory-server');
           submission_status: RECORD_STATUS.IN_PROGRESS,
         })),
       );
+    }
+
+    const existingNotifs = await Notification.countDocuments({ organization_id: demoOrg._id });
+    if (existingNotifs === 0) {
+      const admin = seeded.demo.users[ROLES.ADMIN];
+      const seedNotifs = [
+        admin && {
+          organization_id: demoOrg._id,
+          user_id: admin._id,
+          type: 'SYSTEM',
+          title: 'Welcome to ESG Management Notifications',
+          message: 'You will receive alerts here whenever KPIs are assigned, submitted, approved, rejected, or approaching period deadlines.',
+          link: `/periods/${period._id}`,
+          entity_name: 'reporting_period',
+          entity_id: period._id,
+        },
+        ravi && {
+          organization_id: demoOrg._id,
+          user_id: ravi._id,
+          actor_user_id: admin ? admin._id : null,
+          type: 'ASSIGNMENT',
+          title: 'Assigned as Data Owner · FY2026 Q1',
+          message: 'You have KPI records assigned for FY2026 Q1. Enter actual values and upload evidence before submitting.',
+          link: `/my-tasks?period=${period._id}`,
+          entity_name: 'reporting_period',
+          entity_id: period._id,
+        },
+        meera && {
+          organization_id: demoOrg._id,
+          user_id: meera._id,
+          actor_user_id: admin ? admin._id : null,
+          type: 'ASSIGNMENT',
+          title: 'Assigned as Approver · FY2026 Q1',
+          message: 'You are assigned as Approver for FY2026 Q1 KPI records. Submitted items will appear in your Approval Queue.',
+          link: `/approvals?period=${period._id}`,
+          entity_name: 'reporting_period',
+          entity_id: period._id,
+        },
+      ].filter(Boolean);
+      if (seedNotifs.length) await Notification.insertMany(seedNotifs);
     }
   }
 
