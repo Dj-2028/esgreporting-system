@@ -47,6 +47,18 @@ import { BulkUploadPage } from '../features/evidence/BulkUploadPage.jsx';
 import { MappingReviewPage } from '../features/evidence/MappingReviewPage.jsx';
 import { EvidenceRepositoryPage } from '../features/evidence/EvidenceRepositoryPage.jsx';
 import { UploadHistoryPage } from '../features/evidence/UploadHistoryPage.jsx';
+import { SuperAdminShell } from '../features/superAdmin/SuperAdminShell.jsx';
+import {
+  PlatformDashboardPage,
+  OrganisationsListPage,
+  CreateOrganisationPage,
+  OrganisationDetailPage,
+  GlobalStandardsPage,
+  GlobalKpiTemplatesPage,
+  EmissionFactorsPage,
+  PlatformAuditLogsPage,
+  PlatformSettingsPage,
+} from '../features/superAdmin/SuperAdminPages.jsx';
 
 /** Session Bootstrapper: on initial load tries POST /auth/refresh -> GET /auth/me */
 export function SessionBootstrap({ children }) {
@@ -136,7 +148,11 @@ export function RoleRoute({ roles, children }) {
 /** Role-aware home redirect (`/` — frontend.md §5) */
 export function HomeRedirect() {
   const roles = useAuthStore((s) => s.user?.roles || []);
-  if (roles.includes(ROLES.ADMIN) || roles.includes(ROLES.VIEWER)) {
+  const readOnlyContext = useAuthStore((s) => s.user?.read_only_context);
+  if (roles.includes(ROLES.SUPER_ADMIN) && !readOnlyContext) {
+    return <Navigate to="/super-admin/dashboard" replace />;
+  }
+  if (roles.includes(ROLES.ADMIN) || roles.includes(ROLES.ORG_ADMIN) || roles.includes(ROLES.VIEWER)) {
     return <Navigate to="/dashboard" replace />;
   }
   if (roles.includes(ROLES.DATA_OWNER)) {
@@ -173,6 +189,26 @@ export const routes = [
     ),
     children: [
       { path: '/change-password', element: <ChangePasswordPage /> },
+      {
+        path: '/super-admin',
+        element: (
+          <RoleRoute roles={[ROLES.SUPER_ADMIN]}>
+            <SuperAdminShell />
+          </RoleRoute>
+        ),
+        children: [
+          { index: true, element: <Navigate to="/super-admin/dashboard" replace /> },
+          { path: 'dashboard', element: <PlatformDashboardPage /> },
+          { path: 'organisations', element: <OrganisationsListPage /> },
+          { path: 'organisations/new', element: <CreateOrganisationPage /> },
+          { path: 'organisations/:id', element: <OrganisationDetailPage /> },
+          { path: 'standards', element: <GlobalStandardsPage /> },
+          { path: 'kpi-templates', element: <GlobalKpiTemplatesPage /> },
+          { path: 'emission-factors', element: <EmissionFactorsPage /> },
+          { path: 'audit-logs', element: <PlatformAuditLogsPage /> },
+          { path: 'settings', element: <PlatformSettingsPage /> },
+        ],
+      },
       {
         element: <AppShell />,
         children: [

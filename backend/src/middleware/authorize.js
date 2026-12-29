@@ -14,7 +14,12 @@ function authorize(...allowedRoles) {
       return next(ApiError.unauthenticated('UNAUTHENTICATED', 'Authentication required'));
     }
     const userRoles = req.user.roles || [];
-    const allowed = allowedRoles.some((r) => userRoles.includes(r));
+    // Treat 'Organisation Admin' as equivalent to 'Admin' for backward compatibility
+    const effective = new Set(userRoles);
+    if (effective.has(ROLES.ORG_ADMIN)) effective.add(ROLES.ADMIN);
+    if (effective.has(ROLES.ADMIN)) effective.add(ROLES.ORG_ADMIN);
+
+    const allowed = allowedRoles.some((r) => effective.has(r));
     if (!allowed) {
       return next(ApiError.forbidden('FORBIDDEN', 'You do not have permission to perform this action'));
     }
@@ -22,15 +27,30 @@ function authorize(...allowedRoles) {
   };
 }
 
+/** Requires the Super Admin platform role. */
+function requireSuperAdmin(req, _res, next) {
+  if (!req.user) {
+    return next(ApiError.unauthenticated('UNAUTHENTICATED', 'Authentication required'));
+  }
+  const roles = req.user.roles || [];
+  if (!roles.includes(ROLES.SUPER_ADMIN)) {
+    return next(ApiError.forbidden('FORBIDDEN', 'Super Admin role required'));
+  }
+  return next();
+}
+
 /**
- * Checks that the caller is both an Admin and listed in `PLATFORM_ADMIN_EMAILS`
- * (or when `PLATFORM_ADMIN_EMAILS` is empty in dev, any Admin) — backend.md §7.5.
+ * Checks that the caller is both a Super Admin or an Admin listed in
+ * `PLATFORM_ADMIN_EMAILS` — backend.md §7.5.
  */
 function requirePlatformAdmin(req, _res, next) {
   if (!req.user) {
     return next(ApiError.unauthenticated('UNAUTHENTICATED', 'Authentication required'));
   }
-  const isAdmin = (req.user.roles || []).includes(ROLES.ADMIN);
+  const roles = req.user.roles || [];
+  if (roles.includes(ROLES.SUPER_ADMIN)) return next();
+
+  const isAdmin = roles.includes(ROLES.ADMIN) || roles.includes(ROLES.ORG_ADMIN);
   if (!isAdmin) {
     return next(ApiError.forbidden('FORBIDDEN', 'Admin role required'));
   }
@@ -45,5 +65,5 @@ function requirePlatformAdmin(req, _res, next) {
   return next();
 }
 
-module.exports = { authorize, requirePlatformAdmin };
+module.exports = { authorize, requireSuperAdmin, requirePlatformAdmin };
 

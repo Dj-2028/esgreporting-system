@@ -151,6 +151,7 @@ export const NAV_ITEMS = [
 
 export function AppShell() {
   const user = useAuthStore((s) => s.user);
+  const setSession = useAuthStore((s) => s.setSession);
   const clearSession = useAuthStore((s) => s.clearSession);
   const selectedPeriodId = useUiStore((s) => s.selectedPeriodId);
   const setSelectedPeriodId = useUiStore((s) => s.setSelectedPeriodId);
@@ -199,10 +200,34 @@ export function AppShell() {
   };
 
   const userRoles = user?.roles || [];
+  const isSuperAdmin = Boolean(user?.is_super_admin || userRoles.includes(ROLES.SUPER_ADMIN));
+  const userOrgs = user?.organisations || [];
   const allowedNav = NAV_ITEMS.filter((item) => item.roles.some((r) => userRoles.includes(r)));
+
+  const handleSwitchOrg = async (e) => {
+    const nextOrgId = e.target.value;
+    if (!nextOrgId || nextOrgId === user?.organization?.id) return;
+    try {
+      const data = await authApi.switchOrganisation({ organization_id: nextOrgId, read_only: isSuperAdmin });
+      setSession({ user: data.user, accessToken: data.access_token });
+      setSelectedPeriodId('');
+    } catch {
+      // Ignore if unauthorized
+    }
+  };
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-muted">
+      {user?.read_only_context ? (
+        <div className="bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-1.5 text-xs font-semibold flex items-center justify-between">
+          <span>
+            Read-only Super Admin inspection context: {user?.organization?.organization_name} ({user?.organization?.organization_code})
+          </span>
+          <NavLink to="/super-admin/dashboard" className="underline hover:text-amber-950">
+            Return to Super Admin Portal
+          </NavLink>
+        </div>
+      ) : null}
       {/* Header */}
       <header className="h-16 bg-surface border-b border-line px-4 lg:px-6 flex items-center justify-between sticky top-0 z-30">
         <div className="flex items-center gap-3">
@@ -215,11 +240,21 @@ export function AppShell() {
             {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-input bg-brand-600 text-white font-bold flex items-center justify-center">
-              E
-            </div>
+            {user?.organization?.logo ? (
+              <img
+                src={user.organization.logo}
+                alt={user.organization.organization_name}
+                className="w-8 h-8 rounded-input object-contain border border-line bg-white"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-input bg-brand-600 text-white font-bold flex items-center justify-center">
+                {user?.organization?.organization_code?.charAt(0) || 'E'}
+              </div>
+            )}
             <div>
-              <span className="font-bold text-ink-900 tracking-tight">ESG Management</span>
+              <span className="font-bold text-ink-900 tracking-tight">
+                {user?.organization?.organization_name || 'ESG Management'}
+              </span>
               {user?.organization ? (
                 <span className="hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded bg-brand-50 text-brand-700 font-semibold">
                   {user.organization.organization_code}
@@ -230,6 +265,28 @@ export function AppShell() {
         </div>
 
         <div className="flex items-center gap-3">
+          {userOrgs.length > 1 ? (
+            <select
+              aria-label="Switch organisation"
+              value={user?.organization?.id || ''}
+              onChange={handleSwitchOrg}
+              className="hidden md:block border border-line rounded-input px-2 py-1.5 text-xs bg-surface font-medium text-ink-900"
+            >
+              {userOrgs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.organization_name} ({o.organization_code})
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {isSuperAdmin && !user?.read_only_context ? (
+            <NavLink
+              to="/super-admin/dashboard"
+              className="hidden md:inline-flex items-center px-2.5 py-1.5 rounded-input text-xs font-semibold bg-ink-900 text-white hover:bg-ink-900/90"
+            >
+              Super Admin
+            </NavLink>
+          ) : null}
           {/* Global reporting period selector */}
           {periods.length > 0 ? (
             <div className="flex items-center gap-2">

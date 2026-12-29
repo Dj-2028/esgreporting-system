@@ -1,5 +1,7 @@
 export const ROLES = {
+  SUPER_ADMIN: 'Super Admin',
   ADMIN: 'Admin',
+  ORG_ADMIN: 'Organisation Admin',
   DATA_OWNER: 'Data Owner',
   APPROVER: 'Approver',
   VIEWER: 'Viewer',

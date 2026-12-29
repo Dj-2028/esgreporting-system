@@ -5,6 +5,7 @@ const env = require('../config/env');
 const { ROLES, SYSTEM_USER_EMAIL } = require('../config/constants');
 const {
   Organization,
+  OrganisationMembership,
   Department,
   AppUser,
   Role,
@@ -13,11 +14,21 @@ const {
   EsgStandard,
   StandardPillar,
   StandardDisclosure,
+  EmissionFactor,
+  KpiTemplate,
   Kpi,
   KpiStandardDisclosure,
 } = require('../models');
 
 const SEED_ROLES = [
+  {
+    role_name: ROLES.SUPER_ADMIN,
+    role_description: 'Central platform administrator managing organisations, global standards, and emission factors',
+  },
+  {
+    role_name: ROLES.ORG_ADMIN,
+    role_description: 'Organisation Administrator — manages users, departments, KPIs, periods, and reports within their organisation',
+  },
   {
     role_name: ROLES.ADMIN,
     role_description:
@@ -82,9 +93,39 @@ const SEED_STANDARDS = [
   {
     standard_code: 'SASB',
     standard_name: 'SASB Standards',
+    category: 'reporting_standard',
     version_label: 'SASB 2023',
     issuing_body: 'IFRS Foundation / SASB',
   },
+  {
+    standard_code: 'BRSR',
+    standard_name: 'Business Responsibility and Sustainability Reporting',
+    category: 'reporting_standard',
+    version_label: 'BRSR Core 2024',
+    issuing_body: 'SEBI',
+  },
+  {
+    standard_code: 'ESRS',
+    standard_name: 'European Sustainability Reporting Standards',
+    category: 'reporting_standard',
+    version_label: 'ESRS Set 1 (2023)',
+    issuing_body: 'EFRAG / European Commission',
+  },
+  {
+    standard_code: 'GHG-PROTOCOL',
+    standard_name: 'GHG Protocol Corporate Accounting & Reporting',
+    category: 'methodology',
+    version_label: 'GHG Protocol Corporate v2',
+    issuing_body: 'WRI & WBCSD',
+  },
+];
+
+const SEED_EMISSION_FACTORS = [
+  { source: 'UK DEFRA/DESNZ', version: '2024', factor_code: 'DEFRA-ELEC-UK', activity_name: 'UK Grid Electricity', scope: 'Scope 2', category: 'Electricity', activity_unit: 'kWh', kg_co2e_per_unit: 0.20705, region: 'United Kingdom', effective_year: 2024 },
+  { source: 'US EPA', version: '2024', factor_code: 'EPA-DIESEL-US', activity_name: 'Diesel Fuel (Stationary)', scope: 'Scope 1', category: 'Fuel', activity_unit: 'L', kg_co2e_per_unit: 2.697, region: 'United States', effective_year: 2024 },
+  { source: 'US EPA eGRID', version: '2023', factor_code: 'EGRID-US-AVG', activity_name: 'US National Grid Electricity Average', scope: 'Scope 2', category: 'Electricity', activity_unit: 'kWh', kg_co2e_per_unit: 0.371, region: 'United States', effective_year: 2023 },
+  { source: 'Indian CEA', version: 'v20', factor_code: 'CEA-IN-GRID', activity_name: 'Indian National Grid Electricity', scope: 'Scope 2', category: 'Electricity', activity_unit: 'kWh', kg_co2e_per_unit: 0.716, region: 'India', effective_year: 2024 },
+  { source: 'IPCC', version: 'AR6', factor_code: 'IPCC-NG-COMB', activity_name: 'Natural Gas Stationary Combustion', scope: 'Scope 1', category: 'Fuel', activity_unit: 'm3', kg_co2e_per_unit: 1.9, region: 'Global', effective_year: 2023 },
 ];
 
 const SEED_GRI_DISCLOSURES = [
@@ -295,6 +336,33 @@ async function seedReferenceData({ includeDemo = false } = {}) {
     disclosureMap.set(d.disclosure_code, doc);
   }
 
+  // 4.5 Global Emission Factors & KPI Templates
+  for (const ef of SEED_EMISSION_FACTORS) {
+    await EmissionFactor.findOneAndUpdate(
+      { source: ef.source, factor_code: ef.factor_code, version: ef.version },
+      { $setOnInsert: ef },
+      { upsert: true, new: true },
+    );
+  }
+  for (const tpl of DEMO_KPIS) {
+    await KpiTemplate.findOneAndUpdate(
+      { kpi_code: tpl.kpi_code },
+      {
+        $setOnInsert: {
+          kpi_code: tpl.kpi_code,
+          kpi_name: tpl.kpi_name,
+          pillar_code: tpl.pillar_code,
+          unit_of_measurement: tpl.unit_of_measurement,
+          frequency: tpl.frequency,
+          calculation_method: tpl.calculation_method,
+          standard_code: 'GRI',
+          disclosure_code: tpl.disclosure_code,
+        },
+      },
+      { upsert: true, new: true },
+    );
+  }
+
   // 5. System org + system user (`system@esg.local`, inactive login)
   const sysOrg = await Organization.findOneAndUpdate(
     { organization_code: 'SYSTEM' },
@@ -374,6 +442,19 @@ async function seedReferenceData({ includeDemo = false } = {}) {
             role_id: roleDoc._id,
             assigned_by_user_id: userDoc._id,
             is_active: true,
+          },
+        },
+        { upsert: true, new: true },
+      );
+      await OrganisationMembership.findOneAndUpdate(
+        { user_id: userDoc._id, organization_id: demoOrg._id, role: u.role === ROLES.ADMIN ? ROLES.ORG_ADMIN : u.role },
+        {
+          $setOnInsert: {
+            user_id: userDoc._id,
+            organization_id: demoOrg._id,
+            role: u.role === ROLES.ADMIN ? ROLES.ORG_ADMIN : u.role,
+            status: 'Active',
+            assigned_by_user_id: userDoc._id,
           },
         },
         { upsert: true, new: true },

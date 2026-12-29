@@ -10,6 +10,16 @@ const departmentSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    business_unit_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'BusinessUnit',
+      default: null,
+    },
+    facility_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Facility',
+      default: null,
+    },
     department_name: {
       type: String,
       required: true,

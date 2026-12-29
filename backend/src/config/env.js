@@ -56,6 +56,9 @@ const schema = z
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean),
       ),
+    SUPER_ADMIN_EMAIL: z.string().optional().default(''),
+    SUPER_ADMIN_PASSWORD: z.string().optional().default(''),
+    SUPER_ADMIN_NAME: z.string().optional().default('Platform Super Admin'),
     LOG_LEVEL: z.string().default('info'),
   })
   .superRefine((env, ctx) => {

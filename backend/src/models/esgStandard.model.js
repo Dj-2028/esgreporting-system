@@ -1,6 +1,7 @@
 'use strict';
 
 const mongoose = require('mongoose');
+const { STANDARD_CATEGORIES } = require('../config/constants');
 
 const esgStandardSchema = new mongoose.Schema(
   {
@@ -17,16 +18,31 @@ const esgStandardSchema = new mongoose.Schema(
       trim: true,
       maxlength: 150,
     },
+    category: {
+      type: String,
+      enum: STANDARD_CATEGORIES,
+      default: 'reporting_standard',
+    },
     version_label: {
       type: String,
       required: true,
       trim: true,
       maxlength: 50,
     },
+    version_number: {
+      type: Number,
+      default: 1,
+    },
     issuing_body: {
       type: String,
       trim: true,
       maxlength: 150,
+      default: '',
+    },
+    description: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
       default: '',
     },
     is_active: {
@@ -36,7 +52,8 @@ const esgStandardSchema = new mongoose.Schema(
   },
   {
     collection: 'esg_standard',
-    timestamps: false,
+    timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
+    toJSON: { virtuals: true },
   },
 );
 

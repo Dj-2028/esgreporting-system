@@ -2,6 +2,9 @@
 
 module.exports = {
   Organization: require('./organization.model'),
+  OrganisationMembership: require('./organisationMembership.model'),
+  BusinessUnit: require('./businessUnit.model'),
+  Facility: require('./facility.model'),
   Department: require('./department.model'),
   AppUser: require('./appUser.model'),
   Role: require('./role.model'),
@@ -10,6 +13,8 @@ module.exports = {
   EsgStandard: require('./esgStandard.model'),
   StandardPillar: require('./standardPillar.model'),
   StandardDisclosure: require('./standardDisclosure.model'),
+  EmissionFactor: require('./emissionFactor.model'),
+  KpiTemplate: require('./kpiTemplate.model'),
   Kpi: require('./kpi.model'),
   KpiStandardDisclosure: require('./kpiStandardDisclosure.model'),
   ReportingPeriod: require('./reportingPeriod.model'),

@@ -10,6 +10,11 @@ const kpiSchema = new mongoose.Schema(
       ref: 'Organization',
       required: true,
     },
+    facility_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Facility',
+      default: null,
+    },
     esg_pillar_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'EsgPillar',

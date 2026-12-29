@@ -29,6 +29,8 @@ export const authApi = {
   refresh: () => apiClient.post('/auth/refresh').then(unwrap),
   logout: () => apiClient.post('/auth/logout'),
   me: () => apiClient.get('/auth/me').then(unwrap),
+  listOrganisations: () => apiClient.get('/auth/organisations').then(unwrap),
+  switchOrganisation: (body) => apiClient.post('/auth/switch-organisation', body).then(unwrap),
   changePassword: (body) => apiClient.post('/auth/change-password', body),
   forgotPassword: (body) => apiClient.post('/auth/forgot-password', body).then(unwrap),
   resetPassword: (body) => apiClient.post('/auth/reset-password', body),
@@ -184,5 +186,27 @@ export const evidenceMgmtApi = {
     apiClient.post('/evidence-management/mappings/bulk-confirm', { mapping_ids }).then(unwrap),
   rejectMapping: (id, reason = '') =>
     apiClient.post(`/evidence-management/mappings/${id}/reject`, { reason }).then(unwrap),
+};
+
+export const superAdminApi = {
+  getDashboard: () => apiClient.get('/super-admin/dashboard').then(unwrap),
+  listOrganisations: (params) => apiClient.get('/super-admin/organisations', { params }).then(unwrapList),
+  createOrganisation: (body) => apiClient.post('/super-admin/organisations', body).then(unwrap),
+  getOrganisation: (id) => apiClient.get(`/super-admin/organisations/${id}`).then(unwrap),
+  updateOrganisation: (id, body) => apiClient.patch(`/super-admin/organisations/${id}`, body).then(unwrap),
+  updateOrgStatus: (id, body) => apiClient.patch(`/super-admin/organisations/${id}/status`, body).then(unwrap),
+  assignAdmin: (orgId, body) => apiClient.post(`/super-admin/organisations/${orgId}/admins`, body).then(unwrap),
+  listAuditLogs: (params) => apiClient.get('/super-admin/audit-logs', { params }).then(unwrapList),
+
+  listStandards: (params) => apiClient.get('/super-admin/standards', { params }).then(unwrap),
+  createStandard: (body) => apiClient.post('/super-admin/standards', body).then(unwrap),
+  updateStandard: (id, body) => apiClient.patch(`/super-admin/standards/${id}`, body).then(unwrap),
+
+  listEmissionFactors: (params) => apiClient.get('/super-admin/emission-factors', { params }).then(unwrapList),
+  createEmissionFactor: (body) => apiClient.post('/super-admin/emission-factors', body).then(unwrap),
+  updateEmissionFactor: (id, body) => apiClient.patch(`/super-admin/emission-factors/${id}`, body).then(unwrap),
+
+  listKpiTemplates: () => apiClient.get('/super-admin/kpi-templates').then(unwrap),
+  createKpiTemplate: (body) => apiClient.post('/super-admin/kpi-templates', body).then(unwrap),
 };
 

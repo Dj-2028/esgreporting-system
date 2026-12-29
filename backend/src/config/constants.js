@@ -3,11 +3,39 @@
 /** Shared enums (prd.md §4, §8; workflow.md §6, §10; backend.md §7.9). */
 
 const ROLES = Object.freeze({
+  SUPER_ADMIN: 'Super Admin',
   ADMIN: 'Admin',
+  ORG_ADMIN: 'Organisation Admin',
   DATA_OWNER: 'Data Owner',
   APPROVER: 'Approver',
   VIEWER: 'Viewer',
 });
+
+const ORG_STATUS = Object.freeze({
+  ACTIVE: 'Active',
+  SUSPENDED: 'Suspended',
+  ARCHIVED: 'Archived',
+});
+
+const MEMBERSHIP_STATUS = Object.freeze({
+  ACTIVE: 'Active',
+  INVITED: 'Invited',
+  SUSPENDED: 'Suspended',
+  INACTIVE: 'Inactive',
+});
+
+const STANDARD_CATEGORIES = Object.freeze([
+  'reporting_standard',
+  'methodology',
+]);
+
+const EMISSION_FACTOR_SOURCES = Object.freeze([
+  'UK DEFRA/DESNZ',
+  'US EPA',
+  'US EPA eGRID',
+  'Indian CEA',
+  'IPCC',
+]);
 
 const RECORD_STATUS = Object.freeze({
   IN_PROGRESS: 'In Progress',
@@ -58,6 +86,12 @@ const AUDIT_ACTIONS = Object.freeze([
   'ATTACH_EVIDENCE',
   'DUPLICATE_DETECTED',
   'PROCESSING_FAILED',
+  'ORG_STATUS_CHANGE',
+  'ORG_SWITCH',
+  'GLOBAL_STANDARD_UPDATE',
+  'EMISSION_FACTOR_UPDATE',
+  'SUPER_ADMIN_ACCESS',
+  'EVIDENCE_ACCESS',
 ]);
 
 const ALLOWED_EVIDENCE_MIME = Object.freeze([
@@ -133,6 +167,10 @@ const NOTIFICATION_TYPES = Object.freeze([
 
 module.exports = {
   ROLES,
+  ORG_STATUS,
+  MEMBERSHIP_STATUS,
+  STANDARD_CATEGORIES,
+  EMISSION_FACTOR_SOURCES,
   RECORD_STATUS,
   PERIOD_STATUS,
   APPROVAL_STATUS,

@@ -44,8 +44,20 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 const me = asyncHandler(async (req, res) => {
-  const profile = await authService.buildUserProfile(req.user._id);
+  const profile = await authService.buildUserProfile(
+    req.user._id,
+    req.user.organization_id,
+    req.user.read_only_context,
+  );
   return ok(res, profile);
+});
+
+const listOrganisations = asyncHandler(async (req, res) => {
+  return ok(res, await authService.listUserOrganisations(req.user));
+});
+
+const switchOrganisation = asyncHandler(async (req, res) => {
+  return ok(res, await authService.switchOrganisation(req.user, req.body));
 });
 
 const changePassword = asyncHandler(async (req, res) => {
@@ -70,6 +82,8 @@ module.exports = {
   refresh,
   logout,
   me,
+  listOrganisations,
+  switchOrganisation,
   changePassword,
   forgotPassword,
   resetPassword,

@@ -76,6 +76,8 @@ function createApp() {
 
   app.use('/api', globalLimiter);
   app.use('/api/v1', apiRoutes);
+  app.use('/api/super-admin', require('./routes/superAdmin.routes'));
+  app.use('/api/auth', require('./routes/auth.routes'));
   app.use(
     '/api/docs',
     helmet({ contentSecurityPolicy: false }),

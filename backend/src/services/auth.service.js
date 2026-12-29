@@ -5,7 +5,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
 const env = require('../config/env');
-const { ROLES } = require('../config/constants');
+const { ROLES, MEMBERSHIP_STATUS, ORG_STATUS } = require('../config/constants');
 const ApiError = require('../utils/ApiError');
 const withTransaction = require('../utils/withTransaction');
 const { sha256, randomToken } = require('../utils/hash');
@@ -13,6 +13,7 @@ const audit = require('./audit.service');
 const notification = require('./notification.service');
 const {
   Organization,
+  OrganisationMembership,
   Department,
   AppUser,
   Role,
@@ -69,9 +70,14 @@ async function getActiveRoleNames(userId, session = null) {
   return rows.filter((r) => r.role_id && r.role_id.is_active).map((r) => r.role_id.role_name);
 }
 
-function signAccessToken({ userId, organizationId, roles }) {
+function signAccessToken({ userId, organizationId, roles, readOnly = false }) {
   return jwt.sign(
-    { sub: String(userId), org: String(organizationId), roles },
+    {
+      sub: String(userId),
+      org: String(organizationId),
+      roles,
+      ...(readOnly ? { ro: true } : {}),
+    },
     env.JWT_ACCESS_SECRET,
     { expiresIn: env.JWT_ACCESS_TTL },
   );
@@ -207,15 +213,46 @@ async function registerOrganization({
   });
 }
 
-async function buildUserProfile(userId) {
+async function buildUserProfile(userId, activeOrgId = null, readOnlyContext = false) {
   const user = await AppUser.findById(userId).lean();
   if (!user) throw ApiError.unauthenticated('UNAUTHENTICATED', 'User not found');
 
-  const [org, dept, roles] = await Promise.all([
-    Organization.findById(user.organization_id).lean(),
+  const orgId = activeOrgId || user.organization_id;
+  const [org, dept, roles, memberships] = await Promise.all([
+    Organization.findById(orgId).lean(),
     user.department_id ? Department.findById(user.department_id).lean() : null,
     getActiveRoleNames(user._id),
+    OrganisationMembership.find({ user_id: user._id, status: MEMBERSHIP_STATUS.ACTIVE })
+      .populate('organization_id', 'organization_name organization_code status logo is_active')
+      .lean(),
   ]);
+
+  const orgMap = new Map();
+  for (const m of memberships) {
+    if (!m.organization_id) continue;
+    const key = String(m.organization_id._id);
+    if (!orgMap.has(key)) {
+      orgMap.set(key, {
+        id: key,
+        organization_name: m.organization_id.organization_name,
+        organization_code: m.organization_id.organization_code,
+        status: m.organization_id.status || (m.organization_id.is_active ? ORG_STATUS.ACTIVE : ORG_STATUS.SUSPENDED),
+        logo: m.organization_id.logo || '',
+        roles: [],
+      });
+    }
+    orgMap.get(key).roles.push(m.role);
+  }
+  if (org && !orgMap.has(String(org._id))) {
+    orgMap.set(String(org._id), {
+      id: String(org._id),
+      organization_name: org.organization_name,
+      organization_code: org.organization_code,
+      status: org.status || (org.is_active ? ORG_STATUS.ACTIVE : ORG_STATUS.SUSPENDED),
+      logo: org.logo || '',
+      roles,
+    });
+  }
 
   return {
     id: String(user._id),
@@ -226,8 +263,12 @@ async function buildUserProfile(userId) {
           id: String(org._id),
           organization_name: org.organization_name,
           organization_code: org.organization_code,
+          logo: org.logo || '',
+          status: org.status || (org.is_active ? ORG_STATUS.ACTIVE : ORG_STATUS.SUSPENDED),
+          reporting_settings: org.reporting_settings || null,
         }
       : null,
+    organisations: [...orgMap.values()],
     department: dept
       ? {
           id: String(dept._id),
@@ -236,8 +277,146 @@ async function buildUserProfile(userId) {
         }
       : null,
     roles,
+    is_super_admin: roles.includes(ROLES.SUPER_ADMIN),
+    read_only_context: Boolean(readOnlyContext),
     must_change_password: Boolean(user.must_change_password),
     last_login_at: user.last_login_at,
+  };
+}
+
+/** List organisations accessible to the authenticated user. */
+async function listUserOrganisations(actor) {
+  if ((actor.roles || []).includes(ROLES.SUPER_ADMIN)) {
+    const allOrgs = await Organization.find({ status: { $ne: ORG_STATUS.ARCHIVED } })
+      .sort({ organization_name: 1 })
+      .lean();
+    return allOrgs.map((o) => ({
+      id: String(o._id),
+      organization_name: o.organization_name,
+      organization_code: o.organization_code,
+      industry: o.industry || '',
+      country: o.country || '',
+      logo: o.logo || '',
+      status: o.status || (o.is_active ? ORG_STATUS.ACTIVE : ORG_STATUS.SUSPENDED),
+      roles: [ROLES.SUPER_ADMIN],
+    }));
+  }
+
+  const memberships = await OrganisationMembership.find({
+    user_id: actor._id,
+    status: MEMBERSHIP_STATUS.ACTIVE,
+  })
+    .populate('organization_id')
+    .lean();
+
+  const map = new Map();
+  for (const m of memberships) {
+    if (!m.organization_id || !m.organization_id.is_active) continue;
+    const key = String(m.organization_id._id);
+    if (!map.has(key)) {
+      map.set(key, {
+        id: key,
+        organization_name: m.organization_id.organization_name,
+        organization_code: m.organization_id.organization_code,
+        industry: m.organization_id.industry || '',
+        country: m.organization_id.country || '',
+        logo: m.organization_id.logo || '',
+        status: m.organization_id.status || ORG_STATUS.ACTIVE,
+        roles: [],
+      });
+    }
+    map.get(key).roles.push(m.role);
+  }
+
+  // Fallback for legacy users without an OrganisationMembership row yet
+  if (map.size === 0) {
+    const primaryOrg = await Organization.findById(actor.primary_organization_id || actor.organization_id).lean();
+    if (primaryOrg && primaryOrg.is_active) {
+      map.set(String(primaryOrg._id), {
+        id: String(primaryOrg._id),
+        organization_name: primaryOrg.organization_name,
+        organization_code: primaryOrg.organization_code,
+        industry: primaryOrg.industry || '',
+        country: primaryOrg.country || '',
+        logo: primaryOrg.logo || '',
+        status: primaryOrg.status || ORG_STATUS.ACTIVE,
+        roles: actor.roles || [],
+      });
+    }
+  }
+
+  return [...map.values()];
+}
+
+/** Switch active organisation context (validated server-side). */
+async function switchOrganisation(actor, { organization_id, read_only = true }) {
+  const targetOrg = await Organization.findById(organization_id).lean();
+  if (!targetOrg) {
+    throw ApiError.notFound('Organisation not found');
+  }
+
+  const isSuperAdmin = (actor.roles || []).includes(ROLES.SUPER_ADMIN);
+  let targetRoles = [];
+  let effectiveReadOnly = false;
+
+  if (isSuperAdmin) {
+    targetRoles = [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.VIEWER];
+    effectiveReadOnly = read_only !== false; // read-only by default for Super Admin
+  } else {
+    if (!targetOrg.is_active || targetOrg.status !== ORG_STATUS.ACTIVE) {
+      throw ApiError.forbidden('ORGANISATION_SUSPENDED', 'Target organisation is suspended or archived');
+    }
+    const memberships = await OrganisationMembership.find({
+      user_id: actor._id,
+      organization_id: targetOrg._id,
+      status: MEMBERSHIP_STATUS.ACTIVE,
+    }).lean();
+
+    if (memberships.length > 0) {
+      targetRoles = [...new Set(memberships.map((m) => m.role))];
+      // Keep Admin alias if Organisation Admin
+      if (targetRoles.includes(ROLES.ORG_ADMIN) && !targetRoles.includes(ROLES.ADMIN)) {
+        targetRoles.push(ROLES.ADMIN);
+      }
+    } else if (String(targetOrg._id) === String(actor.primary_organization_id)) {
+      targetRoles = await getActiveRoleNames(actor._id);
+    } else {
+      await audit.log({
+        user_id: actor._id,
+        organization_id: actor.organization_id,
+        entity_name: 'organization',
+        record_id: targetOrg._id,
+        action_name: 'ORG_SWITCH',
+        updated_value: { denied: true, target_organization_id: String(targetOrg._id) },
+      });
+      throw ApiError.forbidden('FORBIDDEN', 'You do not have access to this organisation');
+    }
+  }
+
+  await audit.log({
+    user_id: actor._id,
+    organization_id: targetOrg._id,
+    entity_name: 'organization',
+    record_id: targetOrg._id,
+    action_name: isSuperAdmin ? 'SUPER_ADMIN_ACCESS' : 'ORG_SWITCH',
+    previous_value: { organization_id: String(actor.organization_id) },
+    updated_value: {
+      organization_id: String(targetOrg._id),
+      read_only: effectiveReadOnly,
+    },
+  });
+
+  const accessToken = signAccessToken({
+    userId: actor._id,
+    organizationId: targetOrg._id,
+    roles: targetRoles,
+    readOnly: effectiveReadOnly,
+  });
+
+  const profile = await buildUserProfile(actor._id, targetOrg._id, effectiveReadOnly);
+  return {
+    access_token: accessToken,
+    user: { ...profile, roles: targetRoles, is_super_admin: isSuperAdmin, read_only_context: effectiveReadOnly },
   };
 }
 
@@ -469,9 +648,12 @@ module.exports = {
   refresh,
   logout,
   buildUserProfile,
+  listUserOrganisations,
+  switchOrganisation,
   changePassword,
   forgotPassword,
   resetPassword,
   getActiveRoleNames,
+  signAccessToken,
 };
 
