@@ -6,6 +6,7 @@ coverage/
 uploads/
 .devdb/
 .devdb.bak/
+backups/
 playwright-report/
 test-results/
 *.log
