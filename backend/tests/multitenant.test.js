@@ -199,4 +199,38 @@ describe('Multi-Organisation ESG Management & Super Admin', () => {
       .send({ reporting_period_id: pA._id });
     expect(crossBatch.status).toBe(404);
   });
+
+  test('Super Admin can permanently delete an organisation; Org Admin and SYSTEM org deletion are blocked', async () => {
+    // Org Admin cannot delete
+    const forbidden = await request(app)
+      .delete(`/api/super-admin/organisations/${orgB._id}`)
+      .set({ Authorization: `Bearer ${adminAToken}` });
+    expect(forbidden.status).toBe(403);
+
+    // SYSTEM org cannot be deleted
+    const sysOrg = await Organization.findOne({ organization_code: 'SYSTEM' }).lean();
+    const sysDelete = await request(app)
+      .delete(`/api/super-admin/organisations/${sysOrg._id}`)
+      .set({ Authorization: `Bearer ${superToken}` });
+    expect(sysDelete.status).toBe(403);
+
+    // Super Admin deletes Org B
+    const delRes = await request(app)
+      .delete(`/api/super-admin/organisations/${orgB._id}`)
+      .set({ Authorization: `Bearer ${superToken}` });
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.data.deleted).toBe(true);
+    expect(delRes.body.data.organization_code).toBe('BETA');
+
+    // Org B is removed from list & DB
+    expect(await Organization.findById(orgB._id)).toBeNull();
+    expect(await AppUser.findOne({ email: 'admin@beta.esg' })).toBeNull();
+
+    // Platform audit log recorded DELETE_ORGANISATION
+    const logs = await request(app)
+      .get('/api/super-admin/audit-logs?action_name=DELETE_ORGANISATION')
+      .set({ Authorization: `Bearer ${superToken}` });
+    expect(logs.status).toBe(200);
+    expect(logs.body.data.length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -9,9 +9,11 @@ const { uploadBulkEvidence, uploadMappingTemplate } = require('../middleware/upl
 const { idParamSchema } = require('../validators/common.validator');
 const v = require('../validators/bulkEvidence.validator');
 const ctrl = require('../controllers/bulkEvidence.controller');
+const tplV = require('../validators/mappingTemplate.validator');
+const tplCtrl = require('../controllers/mappingTemplate.controller');
 
 const router = express.Router();
-const { ADMIN, DATA_OWNER, APPROVER, VIEWER } = ROLES;
+const { ADMIN, ORG_ADMIN, SUPER_ADMIN, DATA_OWNER, APPROVER, VIEWER } = ROLES;
 
 router.use(authenticate);
 
@@ -61,5 +63,20 @@ router.post('/mappings/bulk-confirm', authorize(ADMIN, DATA_OWNER), validate({ b
 router.patch('/mappings/:id', authorize(ADMIN, DATA_OWNER), validate({ params: idParamSchema, body: v.updateMappingBody }), ctrl.updateMapping);
 router.post('/mappings/:id/confirm', authorize(ADMIN, DATA_OWNER), validate({ params: idParamSchema, body: v.confirmMappingBody }), ctrl.confirmMapping);
 router.post('/mappings/:id/reject', authorize(ADMIN, DATA_OWNER), validate({ params: idParamSchema, body: v.rejectMappingBody }), ctrl.rejectMapping);
+
+// Reusable Mapping Template Library
+router.get('/mapping-templates', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER, APPROVER, VIEWER), validate({ query: tplV.listTemplatesQuery }), tplCtrl.listTemplates);
+router.post('/mapping-templates', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), validate({ body: tplV.createTemplateBody }), tplCtrl.createTemplate);
+router.post('/mapping-templates/import', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), uploadMappingTemplate, tplCtrl.importTemplateFile);
+router.post('/mapping-templates/save-from-mapping', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), validate({ body: tplV.saveFromMappingBody }), tplCtrl.saveFromMapping);
+router.post('/mapping-templates/recommend', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), validate({ body: tplV.recommendTemplatesBody }), tplCtrl.recommendTemplates);
+router.get('/mapping-templates/:id', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER, APPROVER, VIEWER), validate({ params: idParamSchema }), tplCtrl.getTemplate);
+router.patch('/mapping-templates/:id', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN), validate({ params: idParamSchema, body: tplV.updateTemplateBody }), tplCtrl.updateTemplate);
+router.post('/mapping-templates/:id/duplicate', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), validate({ params: idParamSchema }), tplCtrl.duplicateTemplate);
+router.post('/mapping-templates/:id/archive', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN), validate({ params: idParamSchema }), tplCtrl.archiveTemplate);
+router.post('/mapping-templates/:id/restore', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN), validate({ params: idParamSchema }), tplCtrl.restoreTemplate);
+router.post('/mapping-templates/:id/approve', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN), validate({ params: idParamSchema }), tplCtrl.approveTemplate);
+router.get('/mapping-templates/:id/usage', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER, APPROVER), validate({ params: idParamSchema }), tplCtrl.listTemplateUsage);
+router.post('/mapping-templates/:id/apply', authorize(SUPER_ADMIN, ADMIN, ORG_ADMIN, DATA_OWNER), validate({ params: idParamSchema, body: tplV.applyTemplateBody }), tplCtrl.applyTemplateToBatch);
 
 module.exports = router;

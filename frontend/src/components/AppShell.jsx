@@ -16,6 +16,7 @@ import {
   FolderArchive,
   GitCompareArrows,
   History,
+  Layers,
   UploadCloud,
   ShieldAlert,
   Calculator,
@@ -82,6 +83,13 @@ export const NAV_ITEMS = [
     to: '/evidence/repository',
     icon: FolderArchive,
     roles: [ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER],
+    section: 'Evidence Management',
+  },
+  {
+    label: 'Mapping Templates',
+    to: '/evidence/templates',
+    icon: Layers,
+    roles: [ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ORG_ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER],
     section: 'Evidence Management',
   },
   {

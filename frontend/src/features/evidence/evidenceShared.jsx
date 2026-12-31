@@ -346,3 +346,80 @@ export function ExtractedDataModal({ doc, onClose }) {
     </div>
   );
 }
+
+/** Preview a local File object (before uploading) — supports PDF, images, and CSV/text */
+export function LocalFilePreviewModal({ file, onClose }) {
+  const [url, setUrl] = useState(null);
+  const [textContent, setTextContent] = useState(null);
+
+  useEffect(() => {
+    if (!file) return undefined;
+    const isPdfOrImg = file.type === 'application/pdf' || file.type?.startsWith('image/');
+    const isTextOrCsv =
+      file.type === 'text/csv' ||
+      file.type?.startsWith('text/') ||
+      /\.(csv|txt|json)$/i.test(file.name || '');
+
+    if (isPdfOrImg) {
+      const objUrl = URL.createObjectURL(file);
+      setUrl(objUrl);
+      setTextContent(null);
+      return () => URL.revokeObjectURL(objUrl);
+    }
+    if (isTextOrCsv) {
+      const reader = new FileReader();
+      reader.onload = () => setTextContent(String(reader.result || '').slice(0, 12000));
+      reader.readAsText(file);
+      setUrl(null);
+      return undefined;
+    }
+    setUrl(null);
+    setTextContent(null);
+    return undefined;
+  }, [file]);
+
+  if (!file) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Preview ${file.name}`}
+    >
+      <div className="bg-surface border border-line rounded-card shadow-card max-w-3xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-line bg-surface-muted">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-base font-semibold text-ink-900 truncate">{file.name}</h2>
+            <p className="text-xs text-ink-500">
+              {file.type || 'Unknown type'} · {formatBytes(file.size)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-input hover:bg-gray-200"
+            aria-label="Close local preview"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-auto p-4 bg-gray-50 min-h-[300px]">
+          {url && file.type === 'application/pdf' ? (
+            <iframe src={url} title={file.name} className="w-full h-[65vh] rounded border border-line bg-white" />
+          ) : url ? (
+            <img src={url} alt={file.name} className="max-h-[65vh] mx-auto rounded shadow" />
+          ) : textContent !== null ? (
+            <pre className="p-3 rounded border border-line bg-white text-xs text-ink-900 whitespace-pre-wrap overflow-x-auto">
+              {textContent || '(Empty file)'}
+            </pre>
+          ) : (
+            <div className="text-center py-12 text-sm text-ink-500">
+              Inline preview is supported for PDF, PNG, JPG, and CSV files.
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -9,13 +9,14 @@ import {
   CheckCircle2,
   ExternalLink,
   Plus,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import { authApi, superAdminApi } from '../../api/endpoints.js';
 import { getFriendlyErrorMessage } from '../../lib/errors.js';
 import { formatDate, formatDateTime } from '../../lib/formatters.js';
 import { useAuthStore } from '../../store/authStore.js';
-import { Button, EmptyState, ErrorState, Skeleton } from '../../components/shared.jsx';
+import { Button, ConfirmDialog, EmptyState, ErrorState, Skeleton } from '../../components/shared.jsx';
 
 const ORG_STATUS_STYLES = {
   Active: 'bg-emerald-100 text-emerald-800',
@@ -151,6 +152,7 @@ export function OrganisationsListPage() {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const { data: res, isLoading, error, refetch } = useQuery({
     queryKey: ['sa-orgs', { q, status, page }],
@@ -180,6 +182,17 @@ export function OrganisationsListPage() {
       setSession({ user: data.user, accessToken: data.access_token });
       toast.success(`Entered ${data.user.organization?.organization_name} (read-only mode)`);
       navigate('/dashboard');
+    },
+    onError: (err) => toast.error(getFriendlyErrorMessage(err)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (orgId) => superAdminApi.deleteOrganisation(orgId),
+    onSuccess: (res) => {
+      toast.success(`Deleted organisation "${res.organization_name}"`);
+      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['sa-orgs'] });
+      queryClient.invalidateQueries({ queryKey: ['sa-dashboard'] });
     },
     onError: (err) => toast.error(getFriendlyErrorMessage(err)),
   });
@@ -302,6 +315,13 @@ export function OrganisationsListPage() {
                             Activate
                           </button>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(o)}
+                          className="inline-flex items-center gap-1 font-medium text-red-700 hover:underline"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -322,6 +342,21 @@ export function OrganisationsListPage() {
           ) : null}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteMutation.mutate(deleteTarget.id)}
+        title="Delete Organisation"
+        message={
+          deleteTarget
+            ? `Are you sure you want to permanently delete "${deleteTarget.organization_name}" (${deleteTarget.organization_code})? This will remove all its users, departments, KPIs, reporting periods, records, and evidence.`
+            : ''
+        }
+        confirmLabel="Delete Permanently"
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
     </div>
   );
 }
@@ -551,8 +586,10 @@ export function CreateOrganisationPage() {
 
 export function OrganisationDetailPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [adminForm, setAdminForm] = useState({ display_name: '', email: '', designation: 'Organisation Admin' });
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   const { data: org, isLoading, error, refetch } = useQuery({
     queryKey: ['sa-org', id],
@@ -565,6 +602,17 @@ export function OrganisationDetailPage() {
       toast.success('Organisation Admin assigned');
       setAdminForm({ display_name: '', email: '', designation: 'Organisation Admin' });
       queryClient.invalidateQueries({ queryKey: ['sa-org', id] });
+    },
+    onError: (err) => toast.error(getFriendlyErrorMessage(err)),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => superAdminApi.deleteOrganisation(id),
+    onSuccess: (res) => {
+      toast.success(`Deleted organisation "${res.organization_name}"`);
+      queryClient.invalidateQueries({ queryKey: ['sa-orgs'] });
+      queryClient.invalidateQueries({ queryKey: ['sa-dashboard'] });
+      navigate('/super-admin/organisations');
     },
     onError: (err) => toast.error(getFriendlyErrorMessage(err)),
   });
@@ -586,8 +634,29 @@ export function OrganisationDetailPage() {
             </p>
           </div>
         </div>
-        <OrgStatusBadge status={org.status} />
+        <div className="flex items-center gap-3">
+          <OrgStatusBadge status={org.status} />
+          <Button
+            variant="danger"
+            size="sm"
+            icon={Trash2}
+            onClick={() => setConfirmDeleteOpen(true)}
+          >
+            Delete Organisation
+          </Button>
+        </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onClose={() => setConfirmDeleteOpen(false)}
+        onConfirm={() => deleteMutation.mutate()}
+        title="Delete Organisation"
+        message={`Are you sure you want to permanently delete "${org.organization_name}" (${org.organization_code})? This will remove all its users, departments, KPIs, reporting periods, records, and evidence.`}
+        confirmLabel="Delete Permanently"
+        variant="danger"
+        loading={deleteMutation.isPending}
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         {[

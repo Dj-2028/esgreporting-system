@@ -47,6 +47,7 @@ import { BulkUploadPage } from '../features/evidence/BulkUploadPage.jsx';
 import { MappingReviewPage } from '../features/evidence/MappingReviewPage.jsx';
 import { EvidenceRepositoryPage } from '../features/evidence/EvidenceRepositoryPage.jsx';
 import { UploadHistoryPage } from '../features/evidence/UploadHistoryPage.jsx';
+import { MappingTemplatesPage } from '../features/evidence/MappingTemplatesPage.jsx';
 import { SuperAdminShell } from '../features/superAdmin/SuperAdminShell.jsx';
 import {
   PlatformDashboardPage,
@@ -299,6 +300,14 @@ export const routes = [
             element: (
               <RoleRoute roles={[ROLES.ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER]}>
                 <EvidenceRepositoryPage />
+              </RoleRoute>
+            ),
+          },
+          {
+            path: 'evidence/templates',
+            element: (
+              <RoleRoute roles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ORG_ADMIN, ROLES.DATA_OWNER, ROLES.APPROVER, ROLES.VIEWER]}>
+                <MappingTemplatesPage />
               </RoleRoute>
             ),
           },

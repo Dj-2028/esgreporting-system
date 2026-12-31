@@ -27,6 +27,10 @@ const updateOrganisationStatus = asyncHandler(async (req, res) =>
   ok(res, await svc.updateOrganisationStatus(req.user, req.params.id, req.body)),
 );
 
+const deleteOrganisation = asyncHandler(async (req, res) =>
+  ok(res, await svc.deleteOrganisation(req.user, req.params.id)),
+);
+
 const assignOrganisationAdmin = asyncHandler(async (req, res) =>
   created(res, await svc.assignOrganisationAdmin(req.user, req.params.id, req.body)),
 );
@@ -71,6 +75,7 @@ module.exports = {
   getOrganisation,
   updateOrganisation,
   updateOrganisationStatus,
+  deleteOrganisation,
   assignOrganisationAdmin,
   listAuditLogs,
   listGlobalStandards,

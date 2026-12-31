@@ -27,6 +27,11 @@ router.patch(
   validate({ params: idParamSchema, body: v.updateOrgStatusBody }),
   ctrl.updateOrganisationStatus,
 );
+router.delete(
+  '/organisations/:id',
+  validate({ params: idParamSchema }),
+  ctrl.deleteOrganisation,
+);
 router.post(
   '/organisations/:id/admins',
   validate({ params: idParamSchema, body: v.assignOrgAdminBody }),

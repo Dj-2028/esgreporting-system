@@ -9,6 +9,7 @@ import {
   FileSearch,
   Pencil,
   RefreshCw,
+  Save,
   Trash2,
   X,
   XCircle,
@@ -61,6 +62,27 @@ export function MappingReviewPage() {
   const [editUnit, setEditUnit] = useState('');
   const [editRemarks, setEditRemarks] = useState('');
   const [bulkRecordId, setBulkRecordId] = useState('');
+  const [saveTplTarget, setSaveTplTarget] = useState(null);
+  const [saveTplName, setSaveTplName] = useState('');
+  const [saveTplCol, setSaveTplCol] = useState('');
+
+  const saveTplMutation = useMutation({
+    mutationFn: () =>
+      evidenceMgmtApi.saveFromMapping({
+        mapping_id: saveTplTarget.id,
+        mode: 'new',
+        template_name: saveTplName,
+        source_column: saveTplCol || saveTplTarget.kpi?.kpi_name || 'Measurement',
+      }),
+    onSuccess: (tpl) => {
+      toast.success(`Saved reusable template "${tpl.template_name}"`);
+      setSaveTplTarget(null);
+      setSaveTplName('');
+      setSaveTplCol('');
+      queryClient.invalidateQueries({ queryKey: ['mapping-templates'] });
+    },
+    onError: (err) => toast.error(getFriendlyErrorMessage(err)),
+  });
 
   const { data: periodsRes } = useQuery({
     queryKey: ['periods'],
@@ -547,6 +569,20 @@ export function MappingReviewPage() {
                               <XCircle className="w-4 h-4" />
                             </button>
                           ) : null}
+                          {canEdit && pm && pm.kpi_record_id ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSaveTplTarget(pm);
+                                setSaveTplName(`${row.document_type} → ${pm.kpi?.kpi_code || 'KPI'}`);
+                                setSaveTplCol(row.extracted_data?.unit || pm.kpi?.kpi_name || '');
+                              }}
+                              title="Save as Template"
+                              className="p-1.5 rounded hover:bg-blue-50 text-blue-700"
+                            >
+                              <Save className="w-4 h-4" />
+                            </button>
+                          ) : null}
                           {canEdit && row.mapping_status === 'Failed' ? (
                             <button
                               type="button"
@@ -722,6 +758,40 @@ export function MappingReviewPage() {
         requireReason
         loading={rejectMutation.isPending}
       />
+
+      {saveTplTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="bg-surface border border-line rounded-card shadow-card max-w-md w-full p-5 space-y-4 text-sm">
+            <h2 className="text-base font-semibold text-ink-900">Save as Reusable Template</h2>
+            <p className="text-xs text-ink-500">
+              Saves the mapping rule structure for <strong>{saveTplTarget.kpi?.kpi_code}</strong> without storing the extracted KPI value.
+            </p>
+            <input
+              placeholder="Template name"
+              value={saveTplName}
+              onChange={(e) => setSaveTplName(e.target.value)}
+              className="w-full border border-line rounded-input px-3 py-2"
+            />
+            <input
+              placeholder="Source column / extraction key"
+              value={saveTplCol}
+              onChange={(e) => setSaveTplCol(e.target.value)}
+              className="w-full border border-line rounded-input px-3 py-2"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setSaveTplTarget(null)}>Cancel</Button>
+              <Button
+                variant="primary"
+                disabled={!saveTplName.trim()}
+                loading={saveTplMutation.isPending}
+                onClick={() => saveTplMutation.mutate()}
+              >
+                Save as Template
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -92,6 +92,13 @@ const AUDIT_ACTIONS = Object.freeze([
   'EMISSION_FACTOR_UPDATE',
   'SUPER_ADMIN_ACCESS',
   'EVIDENCE_ACCESS',
+  'DELETE_ORGANISATION',
+  'TEMPLATE_CREATE',
+  'TEMPLATE_UPDATE',
+  'TEMPLATE_VERSION',
+  'TEMPLATE_ARCHIVE',
+  'TEMPLATE_APPROVE',
+  'TEMPLATE_APPLY',
 ]);
 
 const ALLOWED_EVIDENCE_MIME = Object.freeze([
@@ -129,10 +136,21 @@ const MAPPING_STATUS = Object.freeze({
 const MAPPING_METHODS = Object.freeze([
   'exact_code',
   'template',
+  'saved_template',
   'rule_based',
   'ai_assisted',
   'manual',
 ]);
+
+const TEMPLATE_SCOPES = Object.freeze(['Global', 'Organisation', 'Department']);
+
+const TEMPLATE_STATUS = Object.freeze({
+  DRAFT: 'Draft',
+  ACTIVE: 'Active',
+  ARCHIVED: 'Archived',
+});
+
+const TEMPLATE_DATA_TYPES = Object.freeze(['number', 'percentage', 'currency', 'string', 'date', 'boolean']);
 
 const BATCH_STATUS = Object.freeze({
   PENDING: 'Pending',
@@ -181,6 +199,9 @@ module.exports = {
   EVIDENCE_DOCUMENT_TYPES,
   MAPPING_STATUS,
   MAPPING_METHODS,
+  TEMPLATE_SCOPES,
+  TEMPLATE_STATUS,
+  TEMPLATE_DATA_TYPES,
   BATCH_STATUS,
   JOB_STATUS,
   PAGINATION,

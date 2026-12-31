@@ -186,6 +186,44 @@ export const evidenceMgmtApi = {
     apiClient.post('/evidence-management/mappings/bulk-confirm', { mapping_ids }).then(unwrap),
   rejectMapping: (id, reason = '') =>
     apiClient.post(`/evidence-management/mappings/${id}/reject`, { reason }).then(unwrap),
+
+  // Reusable Mapping Template Library
+  listTemplates: (params) =>
+    apiClient.get('/evidence-management/mapping-templates', { params }).then(unwrapList),
+  getTemplate: (id) =>
+    apiClient.get(`/evidence-management/mapping-templates/${id}`).then(unwrap),
+  createTemplate: (body) =>
+    apiClient.post('/evidence-management/mapping-templates', body).then(unwrap),
+  updateTemplate: (id, body) =>
+    apiClient.patch(`/evidence-management/mapping-templates/${id}`, body).then(unwrap),
+  duplicateTemplate: (id) =>
+    apiClient.post(`/evidence-management/mapping-templates/${id}/duplicate`).then(unwrap),
+  archiveTemplate: (id) =>
+    apiClient.post(`/evidence-management/mapping-templates/${id}/archive`).then(unwrap),
+  restoreTemplate: (id) =>
+    apiClient.post(`/evidence-management/mapping-templates/${id}/restore`).then(unwrap),
+  approveTemplate: (id) =>
+    apiClient.post(`/evidence-management/mapping-templates/${id}/approve`).then(unwrap),
+  listTemplateUsage: (id, params) =>
+    apiClient.get(`/evidence-management/mapping-templates/${id}/usage`, { params }).then(unwrapList),
+  saveFromMapping: (body) =>
+    apiClient.post('/evidence-management/mapping-templates/save-from-mapping', body).then(unwrap),
+  importTemplateFile: (file, meta = {}) => {
+    const form = new FormData();
+    form.append('template', file);
+    Object.entries(meta).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') form.append(k, String(v));
+    });
+    return apiClient
+      .post('/evidence-management/mapping-templates/import', form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then(unwrap);
+  },
+  recommendTemplates: (body) =>
+    apiClient.post('/evidence-management/mapping-templates/recommend', body).then(unwrap),
+  applyTemplateToBatch: (templateId, body) =>
+    apiClient.post(`/evidence-management/mapping-templates/${templateId}/apply`, body).then(unwrap),
 };
 
 export const superAdminApi = {
@@ -195,6 +233,7 @@ export const superAdminApi = {
   getOrganisation: (id) => apiClient.get(`/super-admin/organisations/${id}`).then(unwrap),
   updateOrganisation: (id, body) => apiClient.patch(`/super-admin/organisations/${id}`, body).then(unwrap),
   updateOrgStatus: (id, body) => apiClient.patch(`/super-admin/organisations/${id}/status`, body).then(unwrap),
+  deleteOrganisation: (id) => apiClient.delete(`/super-admin/organisations/${id}`).then(unwrap),
   assignAdmin: (orgId, body) => apiClient.post(`/super-admin/organisations/${orgId}/admins`, body).then(unwrap),
   listAuditLogs: (params) => apiClient.get('/super-admin/audit-logs', { params }).then(unwrapList),
 

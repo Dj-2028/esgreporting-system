@@ -32,6 +32,15 @@ const {
   KpiStandardDisclosure,
   ReportingPeriod,
   KpiRecord,
+  Evidence,
+  EvidenceBatch,
+  EvidenceDocument,
+  EvidenceMapping,
+  EvidenceProcessingJob,
+  Approval,
+  Notification,
+  RefreshToken,
+  PasswordResetToken,
   EmissionFactor,
   AuditLog,
 } = require('../models');
@@ -534,6 +543,83 @@ async function updateOrganisationStatus(actor, id, { status, reason = '' }) {
   return org.toJSON();
 }
 
+async function deleteOrganisation(actor, id) {
+  const org = await Organization.findById(id).lean();
+  if (!org) throw ApiError.notFound('Organisation not found');
+  if (org.organization_code === 'SYSTEM') {
+    throw ApiError.forbidden('FORBIDDEN', 'System organisation cannot be deleted');
+  }
+
+  const orgId = org._id;
+  const [kpiIds, recordIds, primaryUsers] = await Promise.all([
+    Kpi.find({ organization_id: orgId }).distinct('_id'),
+    KpiRecord.find({ organization_id: orgId }).distinct('_id'),
+    AppUser.find({
+      organization_id: orgId,
+      email: { $ne: 'system@esg.local' },
+    })
+      .select('_id')
+      .lean(),
+  ]);
+  const primaryUserIds = primaryUsers.map((u) => u._id);
+
+  // Exclude Super Admin accounts from deletion just in case
+  const superAdminRole = await Role.findOne({ role_name: ROLES.SUPER_ADMIN }).select('_id').lean();
+  const protectedUserIds = superAdminRole
+    ? await UserRole.find({ role_id: superAdminRole._id, is_active: true }).distinct('user_id')
+    : [];
+  const protectedSet = new Set(protectedUserIds.map(String));
+  const deletableUserIds = primaryUserIds.filter((uid) => !protectedSet.has(String(uid)));
+
+  await Promise.all([
+    EvidenceMapping.deleteMany({ organization_id: orgId }),
+    EvidenceProcessingJob.deleteMany({ organization_id: orgId }),
+    EvidenceDocument.deleteMany({ organization_id: orgId }),
+    EvidenceBatch.deleteMany({ organization_id: orgId }),
+    recordIds.length ? Evidence.deleteMany({ kpi_record_id: { $in: recordIds } }) : null,
+    recordIds.length ? Approval.deleteMany({ kpi_record_id: { $in: recordIds } }) : null,
+    KpiRecord.deleteMany({ organization_id: orgId }),
+    ReportingPeriod.deleteMany({ organization_id: orgId }),
+    kpiIds.length ? KpiStandardDisclosure.deleteMany({ kpi_id: { $in: kpiIds } }) : null,
+    Kpi.deleteMany({ organization_id: orgId }),
+    Department.deleteMany({ organization_id: orgId }),
+    Facility.deleteMany({ organization_id: orgId }),
+    BusinessUnit.deleteMany({ organization_id: orgId }),
+    Notification.deleteMany({ organization_id: orgId }),
+    OrganisationMembership.deleteMany({ organization_id: orgId }),
+    deletableUserIds.length ? UserRole.deleteMany({ user_id: { $in: deletableUserIds } }) : null,
+    deletableUserIds.length ? RefreshToken.deleteMany({ user_id: { $in: deletableUserIds } }) : null,
+    deletableUserIds.length ? PasswordResetToken.deleteMany({ user_id: { $in: deletableUserIds } }) : null,
+    deletableUserIds.length ? AppUser.deleteMany({ _id: { $in: deletableUserIds } }) : null,
+  ]);
+
+  await Organization.deleteOne({ _id: orgId });
+
+  await audit.log({
+    user_id: actor.id,
+    organization_id: actor.organization_id,
+    entity_name: 'organization',
+    record_id: orgId,
+    action_name: 'DELETE_ORGANISATION',
+    previous_value: {
+      organization_name: org.organization_name,
+      organization_code: org.organization_code,
+      status: org.status,
+      deleted_users: deletableUserIds.length,
+      deleted_kpis: kpiIds.length,
+      deleted_records: recordIds.length,
+    },
+    updated_value: { deleted: true },
+  });
+
+  return {
+    deleted: true,
+    organization_id: String(orgId),
+    organization_name: org.organization_name,
+    organization_code: org.organization_code,
+  };
+}
+
 async function assignOrganisationAdmin(actor, orgId, body) {
   const org = await Organization.findById(orgId).lean();
   if (!org) throw ApiError.notFound('Organisation not found');
@@ -765,6 +851,7 @@ module.exports = {
   getOrganisation,
   updateOrganisation,
   updateOrganisationStatus,
+  deleteOrganisation,
   assignOrganisationAdmin,
   listAuditLogs,
   listGlobalStandards,

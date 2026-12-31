@@ -6,9 +6,11 @@ import { toast } from 'sonner';
 import {
   CheckCircle2,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   RefreshCw,
+  Sparkles,
   Trash2,
   UploadCloud,
   AlertTriangle,
@@ -18,7 +20,7 @@ import { cycleApi, evidenceMgmtApi, masterApi } from '../../api/endpoints.js';
 import { getFriendlyErrorMessage } from '../../lib/errors.js';
 import { formatBytes } from '../../lib/formatters.js';
 import { Button } from '../../components/shared.jsx';
-import { MappingStatusBadge } from './evidenceShared.jsx';
+import { LocalFilePreviewModal, MappingStatusBadge } from './evidenceShared.jsx';
 
 const ALLOWED_ACCEPT = {
   'application/pdf': ['.pdf'],
@@ -41,6 +43,17 @@ export function BulkUploadPage() {
   const [activeBatchId, setActiveBatchId] = useState(null);
   const [templateFile, setTemplateFile] = useState(null);
   const [templateResult, setTemplateResult] = useState(null);
+  const [mappingMode, setMappingMode] = useState('saved'); // 'saved' | 'upload' | 'auto'
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [recommended, setRecommended] = useState([]);
+  const [previewLocalFile, setPreviewLocalFile] = useState(null);
+
+  const { data: savedTemplatesRes } = useQuery({
+    queryKey: ['mapping-templates', 'active'],
+    queryFn: () => evidenceMgmtApi.listTemplates({ status: 'Active', limit: 100 }),
+  });
+  const savedTemplates = savedTemplatesRes?.data || [];
+  const chosenTemplate = savedTemplates.find((t) => t.id === selectedTemplateId) || null;
 
   const { data: periodsRes } = useQuery({
     queryKey: ['periods'],
@@ -191,6 +204,34 @@ export function BulkUploadPage() {
     onError: (err) => {
       toast.error(err.response ? getFriendlyErrorMessage(err) : err.message);
     },
+  });
+
+  const applySavedMutation = useMutation({
+    mutationFn: (tplId) => {
+      if (!activeBatchId) throw new Error('Upload your batch files first before applying a template.');
+      return evidenceMgmtApi.applyTemplateToBatch(tplId, { batch_id: activeBatchId });
+    },
+    onSuccess: (res) => {
+      toast.success(`Applied "${res.template_name}" (v${res.template_version}) — ${res.mapped_count} mapping(s) created`);
+      queryClient.invalidateQueries({ queryKey: ['evidence-mappings'] });
+      queryClient.invalidateQueries({ queryKey: ['evidence-batch', activeBatchId] });
+      queryClient.invalidateQueries({ queryKey: ['mapping-templates'] });
+    },
+    onError: (err) => toast.error(err.response ? getFriendlyErrorMessage(err) : err.message),
+  });
+
+  const recommendMutation = useMutation({
+    mutationFn: () =>
+      evidenceMgmtApi.recommendTemplates({
+        file_names: files.map((f) => f.file.name),
+        department_id: deptId || null,
+        ...(activeBatchId ? { batch_id: activeBatchId } : {}),
+      }),
+    onSuccess: (list) => {
+      setRecommended(list || []);
+      if (!list?.length) toast('No matching saved templates found — try uploading or creating one.');
+    },
+    onError: (err) => toast.error(getFriendlyErrorMessage(err)),
   });
 
   const retryFailedFiles = () => {
@@ -375,6 +416,15 @@ export function BulkUploadPage() {
                   )}
                   <button
                     type="button"
+                    onClick={() => setPreviewLocalFile(item.file)}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded border border-line hover:bg-gray-100 text-ink-900"
+                    title={`Preview ${item.file.name}`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => removeFile(item.id)}
                     className="p-1 text-ink-500 hover:text-red-700 rounded"
                     aria-label={`Remove ${item.file.name}`}
@@ -409,16 +459,16 @@ export function BulkUploadPage() {
         ) : null}
       </div>
 
-      {/* Step 3: Template-based mapping */}
+      {/* Step 3: Mapping options (Saved / Upload New / Auto-Detect) */}
       <div className="bg-surface border border-line rounded-card shadow-card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink-900 flex items-center gap-2">
               <FileSpreadsheet className="w-4 h-4 text-brand-600" />
-              <span>3. Template-Based Mapping (Optional)</span>
+              <span>3. KPI Mapping Method</span>
             </h2>
             <p className="text-xs text-ink-500 mt-1">
-              Download an Excel or CSV template, map file names to KPI Codes &amp; Reporting Periods, and upload it to validate every row.
+              Reuse a saved mapping template, upload a new CSV/XLSX template, or automatically detect the best match.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -431,24 +481,128 @@ export function BulkUploadPage() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <input
-            type="file"
-            accept=".csv,.xlsx"
-            aria-label="Upload mapping template"
-            onChange={(e) => setTemplateFile(e.target.files?.[0] || null)}
-            className="text-sm text-ink-900 file:mr-3 file:px-3 file:py-1.5 file:rounded-input file:border file:border-line file:bg-surface-muted file:text-xs file:font-medium"
-          />
-          <Button
-            variant="primary"
-            size="sm"
-            loading={templateMutation.isPending}
-            disabled={!templateFile || !activeBatchId}
-            onClick={() => templateMutation.mutate()}
-          >
-            Validate &amp; Apply Template
-          </Button>
+        <div className="flex flex-wrap gap-2">
+          {[
+            ['saved', 'Use Saved Template'],
+            ['upload', 'Upload New CSV/XLSX'],
+            ['auto', 'Auto-Detect Template'],
+          ].map(([mode, lbl]) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setMappingMode(mode)}
+              className={clsx(
+                'px-3 py-1.5 rounded-input text-xs font-semibold border transition-colors',
+                mappingMode === mode
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-surface text-ink-900 border-line hover:bg-surface-muted',
+              )}
+            >
+              {lbl}
+            </button>
+          ))}
         </div>
+
+        {mappingMode === 'saved' ? (
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row gap-3">
+              <select
+                value={selectedTemplateId}
+                onChange={(e) => setSelectedTemplateId(e.target.value)}
+                className="flex-1 border border-line rounded-input px-3 py-2 text-sm bg-surface"
+              >
+                <option value="">Select a saved mapping template…</option>
+                {savedTemplates.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.template_name} (v{t.version} · {t.scope} · {t.document_type})
+                  </option>
+                ))}
+              </select>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={!selectedTemplateId || !activeBatchId}
+                loading={applySavedMutation.isPending}
+                onClick={() => applySavedMutation.mutate(selectedTemplateId)}
+              >
+                Apply Saved Template
+              </Button>
+            </div>
+            {chosenTemplate ? (
+              <div className="p-3 rounded-input bg-surface-muted border border-line text-xs space-y-1.5">
+                <div className="font-semibold text-ink-900">
+                  Preview: {chosenTemplate.template_name} (v{chosenTemplate.version}) — {(chosenTemplate.mapping_rules || []).length} rule(s)
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(chosenTemplate.mapping_rules || []).map((r, i) => (
+                    <span key={i} className="px-2 py-0.5 rounded bg-white border border-line">
+                      {r.source_column} → <strong className="font-mono">{r.kpi_code}</strong> ({r.unit || 'any'})
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : mappingMode === 'auto' ? (
+          <div className="space-y-3">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={Sparkles}
+              loading={recommendMutation.isPending}
+              onClick={() => recommendMutation.mutate()}
+            >
+              Detect Suitable Templates
+            </Button>
+            {recommended.length > 0 ? (
+              <div className="space-y-2">
+                {recommended.map((rec) => (
+                  <div key={rec.id} className="p-3 rounded border border-line bg-surface-muted flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-semibold text-ink-900">
+                        {rec.template_name} (v{rec.version}) · {Math.round(rec.confidence_score * 100)}% match
+                      </div>
+                      <div className="text-ink-500">{rec.reasons.join(' · ')}</div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={!activeBatchId}
+                      loading={applySavedMutation.isPending}
+                      onClick={() => applySavedMutation.mutate(rec.id)}
+                    >
+                      Apply
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <input
+              type="file"
+              accept=".csv,.xlsx"
+              aria-label="Upload mapping template"
+              onChange={(e) => setTemplateFile(e.target.files?.[0] || null)}
+              className="text-sm text-ink-900 file:mr-3 file:px-3 file:py-1.5 file:rounded-input file:border file:border-line file:bg-surface-muted file:text-xs file:font-medium"
+            />
+            {templateFile ? (
+              <Button variant="secondary" size="sm" icon={Eye} onClick={() => setPreviewLocalFile(templateFile)}>
+                Preview
+              </Button>
+            ) : null}
+            <Button
+              variant="primary"
+              size="sm"
+              loading={templateMutation.isPending}
+              disabled={!templateFile || !activeBatchId}
+              onClick={() => templateMutation.mutate()}
+            >
+              Validate &amp; Apply Template
+            </Button>
+          </div>
+        )}
 
         {templateResult ? (
           <div className="p-4 rounded-input border border-line bg-surface-muted space-y-3 text-sm">
@@ -471,6 +625,8 @@ export function BulkUploadPage() {
           </div>
         ) : null}
       </div>
+
+      <LocalFilePreviewModal file={previewLocalFile} onClose={() => setPreviewLocalFile(null)} />
     </div>
   );
 }

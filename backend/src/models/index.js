@@ -24,6 +24,8 @@ module.exports = {
   EvidenceDocument: require('./evidenceDocument.model'),
   EvidenceMapping: require('./evidenceMapping.model'),
   EvidenceProcessingJob: require('./evidenceProcessingJob.model'),
+  MappingTemplate: require('./mappingTemplate.model'),
+  MappingTemplateUsage: require('./mappingTemplateUsage.model'),
   Approval: require('./approval.model'),
   AuditLog: require('./auditLog.model'),
   Notification: require('./notification.model'),

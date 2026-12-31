@@ -47,6 +47,15 @@ const evidenceBatchSchema = new mongoose.Schema(
     confirmed_files: { type: Number, default: 0 },
     unmapped_files: { type: Number, default: 0 },
     template_file_name: { type: String, trim: true, default: null },
+    mapping_template_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MappingTemplate',
+      default: null,
+    },
+    mapping_template_version: {
+      type: Number,
+      default: null,
+    },
     notes: { type: String, trim: true, maxlength: 1000, default: '' },
   },
   {

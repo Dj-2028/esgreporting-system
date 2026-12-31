@@ -81,6 +81,15 @@ const evidenceMappingSchema = new mongoose.Schema(
       ref: 'Evidence',
       default: null,
     },
+    mapping_template_id: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MappingTemplate',
+      default: null,
+    },
+    mapping_template_version: {
+      type: Number,
+      default: null,
+    },
     confirmed_by_user_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'AppUser',
